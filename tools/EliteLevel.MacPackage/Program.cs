@@ -10,7 +10,6 @@ if (args.Length != 1 || !File.Exists(args[0]))
 var package = Path.GetFullPath(args[0]);
 var expanded = Path.Combine(Path.GetTempPath(), "elitelevel-pkg-" + Guid.NewGuid().ToString("N"));
 var flattened = package + ".choice.pkg";
-Directory.CreateDirectory(expanded);
 if (Run("pkgutil", "--expand " + Quote(package) + " " + Quote(expanded)) != 0)
 {
     return 1;
