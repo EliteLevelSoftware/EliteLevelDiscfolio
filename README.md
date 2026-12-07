@@ -23,11 +23,17 @@ A read-only explorer for console disc images and folder dumps.
 
 ## Download
 
-Installers are on the [releases](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases) page. `<version>` is the release version, for example `0.6.2`.
+Download the installer for your system from the [latest release](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/latest). Version 0.7.1:
 
-`Discfolio-<version>-Windows-Setup.exe` is Elite Level Installer. It installs per user to `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio`, adds a Start Menu folder named Elite Level Software and a Desktop shortcut, and registers in Installed apps. It does not need administrator rights. Uninstall from Installed apps.
+| System | Download | SHA-256 |
+|---|---|---|
+| Windows | [Discfolio-0.7.1-Windows-Setup.exe](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.1/Discfolio-0.7.1-Windows-Setup.exe) | `8625e056420c4d27ad031a20e2e8bd80e737378dedd7c85ab573dd230df5037b` |
+| macOS (Apple silicon) | [Discfolio-0.7.1-macOS-AppleSilicon.pkg](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.1/Discfolio-0.7.1-macOS-AppleSilicon.pkg) | `8ce4962dcbb821ef44611eb32b37de3895ede39cc4956e4cb7564039f8add28b` |
+| Linux (x64) | [Discfolio-0.7.1-Linux-x64.AppImage](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.1/Discfolio-0.7.1-Linux-x64.AppImage) | `a8b61dcdefcdf90cd32e3b385c821e497782c25b1fb858a10a7fa443fd3a788a` |
 
-`Discfolio-<version>-macOS-AppleSilicon.pkg` is the Apple silicon installer. It is unsigned, so Gatekeeper asks before the app opens. `Discfolio-<version>-Linux-x64.AppImage` is the Linux build. Mark it executable, then run it.
+`Discfolio-<version>-Windows-Setup.exe` is Elite Level Installer. It asks Just me or All users. Just me is the default, needs no administrator, and installs to `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio`. All users installs to `%ProgramFiles%\EliteLevelSoftware\Discfolio` and asks for an administrator. Both add a Start Menu folder named Elite Level Software and a Desktop shortcut, and register in Installed apps. Uninstall from Installed apps.
+
+`Discfolio-<version>-macOS-AppleSilicon.pkg` is the Apple silicon installer. It offers the same Just me and All users choice. It is unsigned, so Gatekeeper asks before the app opens. `Discfolio-<version>-Linux-x64.AppImage` is the Linux build. Mark it executable, then run it.
 
 `SHA256SUMS.txt` is the SHA-256 digest of those installers. Discfolio checks the public releases, downloads the installer for this system, and accepts it only when the digest matches. The layout, the move from older installs, and the one-time bridge for the previous updater are described in [docs/installer.md](docs/installer.md).
 
