@@ -19,6 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\EliteLevel.Avalonia\EliteLevel.Avalonia.csproj" />
     <ProjectReference Include="..\EliteLevel.Disc.Core\EliteLevel.Disc.Core.csproj" />
+    <ProjectReference Include="..\EliteLevel.Install\EliteLevel.Install.csproj" />
+    <ProjectReference Include="..\EliteLevel.Paths\EliteLevel.Paths.csproj" />
+    <ProjectReference Include="..\EliteLevel.Updates\EliteLevel.Updates.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**\*" Exclude="Assets\icon.icns" />

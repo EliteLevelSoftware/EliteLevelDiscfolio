@@ -1,0 +1,88 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{StaticResource ElFontUi}"/>
+    <Setter Property="FontSize" Value="{StaticResource ElTypeBodySize}"/>
+    <Setter Property="Foreground" Value="{StaticResource ElTextBrush}"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+
+  <Style Selector="Button.el-primary">
+    <Setter Property="Height" Value="{StaticResource ElSizeButtonH}"/>
+    <Setter Property="Padding" Value="{StaticResource ElButtonPadding}"/>
+    <Setter Property="Background" Value="{StaticResource ElGradGoldButton}"/>
+    <Setter Property="Foreground" Value="{StaticResource ElTextOnGoldBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ElGoldDimBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{StaticResource ElRadiusButton}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ElRadiusButton}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{StaticResource ElShadowGoldButton}">
+          <TextBlock Text="{TemplateBinding Content}"
+                     Foreground="{TemplateBinding Foreground}"
+                     FontWeight="Bold"
+                     FontSize="{StaticResource ElTypeBodySize}"
+                     VerticalAlignment="Center"
+                     HorizontalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.el-primary:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+
+  <Style Selector="Button.el-secondary">
+    <Setter Property="Height" Value="{StaticResource ElSizeButtonH}"/>
+    <Setter Property="Padding" Value="18,0"/>
+    <Setter Property="Background" Value="{StaticResource ElCharcoal750Brush}"/>
+    <Setter Property="Foreground" Value="{StaticResource ElTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ElBorderButtonBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{StaticResource ElRadiusButton}"
+                Padding="{TemplateBinding Padding}">
+          <TextBlock Text="{TemplateBinding Content}"
+                     Foreground="{TemplateBinding Foreground}"
+                     FontWeight="SemiBold"
+                     FontSize="{StaticResource ElTypeBodySmSize}"
+                     VerticalAlignment="Center"
+                     HorizontalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.el-caption">
+    <Setter Property="Width" Value="{StaticResource ElSizeCaptionW}"/>
+    <Setter Property="Height" Value="{StaticResource ElSizeCaptionH}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource ElText2Brush}"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.el-caption:pointerover">
+    <Setter Property="Background" Value="{StaticResource ElCharcoal800Brush}"/>
+  </Style>
+  <Style Selector="Button.el-close:pointerover">
+    <Setter Property="Background" Value="{StaticResource ElCaptionCloseHoverBrush}"/>
+    <Setter Property="Foreground" Value="{StaticResource ElTextBrush}"/>
+  </Style>
+</Styles>

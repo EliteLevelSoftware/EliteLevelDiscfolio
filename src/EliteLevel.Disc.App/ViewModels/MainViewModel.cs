@@ -1,17 +1,18 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EliteLevel.Disc.App.Services;
 using EliteLevel.Disc.Core;
 using EliteLevel.Disc.Core.Drives;
-using Velopack;
-using Velopack.Exceptions;
 using EliteLevel.Disc.Core.Extract;
 using EliteLevel.Disc.Core.Hash;
 using EliteLevel.Disc.Core.IO;
 using EliteLevel.Disc.Core.Search;
 using EliteLevel.Disc.Core.Titles;
+using EliteLevel.Updates;
 
 namespace EliteLevel.Disc.App.ViewModels;
 
@@ -21,8 +22,7 @@ public partial class MainViewModel : ObservableObject
     private readonly TitleArtCache _cache;
     private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
     private readonly object _updateSync = new();
-    private UpdateManager? _updates;
-    private VelopackAsset? _pendingUpdate;
+    private string? _installerPath;
     private CancellationTokenSource? _updateCancel;
     private int _updateBusy;
     private string? _openPath;
@@ -77,14 +77,13 @@ public partial class MainViewModel : ObservableObject
         var version = ProductVersion();
         VersionText = "Version " + version;
         VersionLabel = "v" + version;
-        CreditLine = "Discfolio " + VersionLabel + " · by Elite Level Software";
+        ProductName = "Discfolio";
     }
 
     public string VersionText { get; }
-
     public string VersionLabel { get; }
-
-    public string CreditLine { get; }
+    public string ProductName { get; }
+    public string CreditLine => ProductName + " " + VersionLabel + " · by Elite Level Software";
 
     public string StatusLine => HasImage && !string.IsNullOrWhiteSpace(VolumeTitle) ? VolumeTitle : "No image open";
 
@@ -1028,20 +1027,31 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRestartToUpdate))]
     private void RestartToUpdate()
     {
-        UpdateManager? manager;
-        VelopackAsset? asset;
+        string? installer;
         lock (_updateSync)
         {
-            manager = _updates;
-            asset = _pendingUpdate;
+            installer = _installerPath;
         }
 
-        if (manager is null || asset is null || !UpdateReady)
+        if (string.IsNullOrEmpty(installer) || !UpdateReady)
         {
             return;
         }
 
-        manager.ApplyUpdatesAndRestart(asset);
+        try
+        {
+            UpdateApply.Start(installer, Environment.ProcessId);
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus = UpdateFeed.PublicError(ex, UpdateFeed.ResolveToken(_settings.UpdateToken));
+            return;
+        }
+
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.Shutdown();
+        }
     }
 
     [RelayCommand]
@@ -1076,12 +1086,7 @@ public partial class MainViewModel : ObservableObject
                 UpdateStatus = "Checking for updates.";
             }
 
-            UpdateManager manager;
-            try
-            {
-                manager = UpdateFeed.CreateManager(_settings);
-            }
-            catch (InvalidOperationException)
+            if (!UpdateFeed.IsInstalled())
             {
                 if (!startup)
                 {
@@ -1091,35 +1096,22 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
 
-            lock (_updateSync)
+            var report = new Progress<int>(percent => OnUi(() =>
             {
-                _updates = manager;
-            }
-
-            if (!manager.IsInstalled)
-            {
-                if (!startup)
-                {
-                    UpdateStatus = "Updates apply to the installed app.";
-                }
-
-                return;
-            }
-
-            var pending = manager.UpdatePendingRestart;
-            var info = await manager.CheckForUpdatesAsync().ConfigureAwait(true);
+                UpdateAvailable = true;
+                UpdateReady = false;
+                UpdateStatus = "Update available.";
+                UpdateMessage = "Downloading the update (" + percent.ToString(CultureInfo.InvariantCulture) + "%).";
+            }));
+            var prepared = await UpdateFeed.PrepareAsync(_settings, ProductVersion(), report, cancel.Token).ConfigureAwait(true);
             if (cancel.IsCancellationRequested)
             {
                 return;
             }
 
-            if (info is null)
+            if (prepared.UpToDate)
             {
-                if (pending is not null)
-                {
-                    ShowReady(pending);
-                }
-                else if (!startup)
+                if (!startup)
                 {
                     UpdateStatus = "Discfolio is up to date.";
                 }
@@ -1127,40 +1119,15 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
 
-            if (pending is not null && pending.Version == info.TargetFullRelease.Version)
+            lock (_updateSync)
             {
-                ShowReady(pending);
-                return;
+                _installerPath = prepared.InstallerPath;
             }
 
-            var version = info.TargetFullRelease.Version.ToString();
-            OnUi(() =>
-            {
-                UpdateAvailable = true;
-                UpdateReady = false;
-                UpdateMessage = "Version " + version + " is downloading.";
-                UpdateStatus = "Update available.";
-            });
-            await manager.DownloadUpdatesAsync(
-                info,
-                progress => OnUi(() => UpdateMessage = "Version " + version + " is downloading (" + progress.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%)."),
-                cancel.Token).ConfigureAwait(true);
-            if (cancel.IsCancellationRequested)
-            {
-                return;
-            }
-
-            ShowReady(info.TargetFullRelease);
+            ShowReady(prepared.Version);
         }
         catch (OperationCanceledException)
         {
-        }
-        catch (Exception ex) when (ex is NotInstalledException)
-        {
-            if (!startup && !cancel.IsCancellationRequested)
-            {
-                OnUi(() => UpdateStatus = "Updates apply to the installed app.");
-            }
         }
         catch (Exception ex)
         {
@@ -1176,18 +1143,13 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void ShowReady(VelopackAsset asset)
+    private void ShowReady(string version)
     {
-        lock (_updateSync)
-        {
-            _pendingUpdate = asset;
-        }
-
         OnUi(() =>
         {
             UpdateAvailable = true;
             UpdateReady = true;
-            UpdateMessage = "Version " + asset.Version + " is ready. Restart Discfolio to install it.";
+            UpdateMessage = "Version " + version + " is ready. Restart Discfolio to install it.";
             UpdateStatus = "Update available.";
         });
     }
@@ -1314,15 +1276,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     private static string ProductVersion()
-    {
-        var version = typeof(MainViewModel).Assembly.GetName().Version;
-        if (version is null)
-        {
-            return "0.6.2";
-        }
-
-        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}");
-    }
+        => ProductVersionText.Read(typeof(MainViewModel).Assembly);
 
     private async Task ClearImageAsync()
     {

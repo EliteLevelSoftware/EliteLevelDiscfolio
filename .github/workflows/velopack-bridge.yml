@@ -1,0 +1,97 @@
+name: Velopack bridge
+
+# Run once, after the first release that contains the relocation build.
+# It uploads the Velopack feed onto that existing release so Discfolio 0.6.2
+# can install this build through its current updater. Later releases do not use this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, for example v0.6.3
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows feed
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack and upload the feed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = "${{ inputs.tag }}"
+          $version = $tag.TrimStart("v")
+          dotnet publish src/EliteLevel.Disc.App/EliteLevel.Disc.App.csproj -c Release -r win-x64 --self-contained true -o artifacts/pack
+          dotnet tool install --global vpk --version 1.2.161
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          New-Item -ItemType Directory -Force artifacts/velopack | Out-Null
+          $track = $(if ($version -match "-") { "prerelease" } else { "stable" })
+          vpk --yes pack --packId Discfolio --packVersion $version --packDir artifacts/pack --mainExe Discfolio.exe --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.ico --channel "win-x64-$track" --shortcuts StartMenu,Desktop --delta none --noPortable --outputDir artifacts/velopack
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
+          $files = @(Get-ChildItem artifacts/velopack -Include *-full.nupkg,releases.*.json -Recurse | ForEach-Object FullName)
+          if ($files.Count -lt 2) { throw "feed files were not packed" }
+          gh release upload $tag @files --repo EliteLevelSoftware/EliteLevelDiscfolio --clobber
+
+  linux:
+    name: Linux feed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack and upload the feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+          tag="${{ inputs.tag }}"
+          version="${tag#v}"
+          if [[ "$version" == *-* ]]; then track=prerelease; else track=stable; fi
+          dotnet publish src/EliteLevel.Disc.App/EliteLevel.Disc.App.csproj -c Release -r linux-x64 --self-contained true -o artifacts/pack
+          dotnet tool install --global vpk --version 1.2.161
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          mkdir -p artifacts/velopack
+          vpk --yes pack --packId Discfolio --packVersion "$version" --packDir artifacts/pack --mainExe Discfolio --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.png --channel "linux-x64-$track" --delta none --outputDir artifacts/velopack
+          gh release upload "$tag" artifacts/velopack/*-full.nupkg artifacts/velopack/releases.*.json --repo EliteLevelSoftware/EliteLevelDiscfolio --clobber
+
+  macos:
+    name: macOS feed
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack and upload the feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag }}"
+          version="${tag#v}"
+          if [[ "$version" == *-* ]]; then track=prerelease; else track=stable; fi
+          dotnet publish src/EliteLevel.Disc.App/EliteLevel.Disc.App.csproj -c Release -r osx-arm64 --self-contained true -o artifacts/pack
+          dotnet tool install --global vpk --version 1.2.161
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          mkdir -p artifacts/velopack
+          vpk --yes pack --packId Discfolio --packVersion "$version" --packDir artifacts/pack --mainExe Discfolio --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.icns --channel "osx-arm64-$track" --delta none --noPortable --outputDir artifacts/velopack
+          gh release upload "$tag" artifacts/velopack/*-full.nupkg artifacts/velopack/releases.*.json --repo EliteLevelSoftware/EliteLevelDiscfolio --clobber

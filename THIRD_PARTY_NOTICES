@@ -58,8 +58,7 @@ https://github.com/velopack/velopack
 Copyright (c) Velopack contributors
 License: MIT
 
-Velopack packs the Windows setup program and applies updates the user accepts.
-The public GitHub releases need no token.
+Velopack's Setup program installs and uninstalls the Windows build, writes the Start Menu and Desktop shortcuts, and registers the app in Installed apps. Discfolio's own check decides when an update is downloaded. The public GitHub releases need no token.
 
 -------------------------------------------------------------------------------
 ZstdSharp.Port

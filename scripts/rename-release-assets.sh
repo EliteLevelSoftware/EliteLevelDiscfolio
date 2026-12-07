@@ -79,7 +79,7 @@ case "$os" in
     ;;
   macos)
     src=$(one '*Setup.pkg' 'setup pkg')
-    new_name="Discfolio-${version}-macOS-AppleSilicon-Setup.pkg"
+    new_name="Discfolio-${version}-macOS-AppleSilicon.pkg"
     ;;
   linux)
     src=$(one '*.AppImage' 'AppImage')

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>EliteLevel.Installer</RootNamespace>
+    <AssemblyName>EliteLevel.Installer</AssemblyName>
+    <ApplicationTitle>Elite Level Installer</ApplicationTitle>
+    <ApplicationIcon>..\EliteLevel.Disc.App\Assets\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>Installs an Elite Level Software application with Velopack.</Description>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <SetupExe Condition="'$(SetupExe)' == ''"></SetupExe>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EliteLevel.Avalonia\EliteLevel.Avalonia.csproj" />
+    <ProjectReference Include="..\EliteLevel.Install\EliteLevel.Install.csproj" />
+    <ProjectReference Include="..\EliteLevel.Updates\EliteLevel.Updates.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Themes\**\*" />
+    <EmbeddedResource Include="installer.json" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SetupExe)' != ''">
+    <EmbeddedResource Include="$(SetupExe)" Link="Setup.exe" LogicalName="EliteLevel.Installer.Setup.exe" />
+  </ItemGroup>
+</Project>

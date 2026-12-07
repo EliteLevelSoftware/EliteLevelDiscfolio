@@ -39,8 +39,8 @@ jobs:
       - name: Test
         run: dotnet test EliteLevelDiscfolio.slnx -c Release --nologo
 
-  velopack:
-    name: Velopack pack (no upload)
+  installer:
+    name: Branded installer smoke
     runs-on: ${{ github.repository == 'EliteLevelSoftware/EliteLevelDiscfolio-archive' && vars.WINDOWS_RUNNER != 'github' && fromJSON('["self-hosted","Windows","elitelevel-pc"]') || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
@@ -60,15 +60,25 @@ jobs:
         run: |
           $version = (([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version | Select-Object -First 1).Trim()
           New-Item -ItemType Directory -Force artifacts/velopack | Out-Null
-          vpk --yes pack --packId Discfolio --packVersion $version --packDir artifacts/pack --mainExe Discfolio.exe --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.ico --channel win-x64-stable --shortcuts Desktop,StartMenuRoot --delta none --noPortable --outputDir artifacts/velopack
+          vpk --yes pack --packId Discfolio --packVersion $version --packDir artifacts/pack --mainExe Discfolio.exe --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.ico --channel win-x64-stable --shortcuts StartMenu,Desktop --delta none --noPortable --outputDir artifacts/velopack
           if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
-          bash scripts/rename-release-assets.sh artifacts/velopack $version windows win-x64-stable
-          if ($LASTEXITCODE -ne 0) { throw "rename failed" }
-          Get-ChildItem artifacts/velopack | Select-Object -ExpandProperty Name
+      - name: Build EliteLevel Installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem artifacts/velopack -Filter *Setup.exe | Select-Object -First 1
+          if (-not $setup) { throw "Velopack Setup.exe was not packed" }
+          dotnet publish src/EliteLevel.Installer/EliteLevel.Installer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:SetupExe="$($setup.FullName)" -o artifacts/installer
+          if ($LASTEXITCODE -ne 0) { throw "installer publish failed" }
+      - name: Smoke
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem artifacts/velopack -Filter *Setup.exe | Select-Object -First 1).FullName
+          pwsh -File scripts/smoke-windows.ps1 $setup artifacts/installer/EliteLevel.Installer.exe
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: velopack-dry-run
-          path: artifacts/velopack
+          name: elitelevel-installer
+          path: artifacts/installer/EliteLevel.Installer.exe
       - name: Clean workspace
         if: always() && runner.environment == 'self-hosted'
         continue-on-error: true
@@ -135,7 +145,8 @@ jobs:
             --noPortable \
             --outputDir artifacts/velopack
           bash scripts/rename-release-assets.sh artifacts/velopack "$version" macos osx-arm64-stable
-          test -f "artifacts/velopack/Discfolio-${version}-macOS-AppleSilicon-Setup.pkg"
+          dotnet run --project tools/EliteLevel.MacPackage/EliteLevel.MacPackage.csproj -c Release -- "artifacts/velopack/Discfolio-${version}-macOS-AppleSilicon.pkg"
+          test -f "artifacts/velopack/Discfolio-${version}-macOS-AppleSilicon.pkg"
           test -f "artifacts/velopack/Discfolio-${version}-osx-arm64-stable-full.nupkg"
           test -f "artifacts/velopack/releases.osx-arm64-stable.json"
           ls -la artifacts/velopack

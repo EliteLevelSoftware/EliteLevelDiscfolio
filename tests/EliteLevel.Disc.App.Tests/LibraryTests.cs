@@ -12,7 +12,7 @@ using EliteLevel.Disc.App.Services;
 using EliteLevel.Disc.App.ViewModels;
 using EliteLevel.Disc.Core.Drives;
 using EliteLevel.Disc.Core.Tests;
-using Velopack.Sources;
+using EliteLevel.Updates;
 
 namespace EliteLevel.Disc.App.Tests;
 
@@ -25,12 +25,16 @@ public class LibraryTests
         Assert.Equal(UpdateFeed.DefaultRepository, UpdateFeed.RepositoryUrl(null));
         Assert.Equal(UpdateFeed.DefaultRepository, UpdateFeed.RepositoryUrl("  "));
         Assert.True(UpdateFeed.IsGitHubRepository(UpdateFeed.RepositoryUrl(null)));
-        Assert.IsType<GithubSource>(UpdateFeed.CreateSource(null, null, false));
-        Assert.IsType<SimpleWebSource>(UpdateFeed.CreateSource("https://example.com/discfolio", null, false));
+        Assert.False(UpdateFeed.IsGitHubRepository("https://example.com/discfolio"));
         Assert.Equal("https://github.com/Other/Repo", UpdateFeed.RepositoryUrl("https://github.com/Other/Repo.git"));
-        Assert.Equal(UpdateFeed.RuntimeId() + "-stable", UpdateFeed.ChannelName("stable"));
-        Assert.Equal(UpdateFeed.RuntimeId() + "-prerelease", UpdateFeed.ChannelName("prerelease"));
-        Assert.Equal(UpdateFeed.RuntimeId() + "-stable", UpdateFeed.ChannelName("other"));
+        Assert.EndsWith(OperatingSystem.IsWindows() ? "Windows-Setup.exe" : OperatingSystem.IsMacOS() ? "macOS-AppleSilicon.pkg" : "Linux-x64.AppImage",
+            UpdateFeed.InstallerAssetName("0.6.3"));
+        var release = GitHubReleaseParser.ParseRelease("""
+        {"tag_name":"v0.6.3","assets":[
+          {"name":"SHA256SUMS.txt","browser_download_url":"https://example.test/sums","size":1}
+        ]}
+        """);
+        Assert.Equal(UpdateSelectionKind.MissingAsset, UpdateSelector.Select(release, ReleaseVersion.Parse("0.6.2"), UpdateFeed.InstallerAssetName("0.6.3")).Kind);
     }
 
     [Fact]
@@ -75,6 +79,30 @@ public class LibraryTests
         Assert.False(model.UpdateAvailable);
         Assert.False(model.UpdateReady);
         Assert.Equal("Updates apply to the installed app.", model.UpdateStatus);
+    }
+
+    [Fact]
+    public void Legacy_settings_library_and_logs_are_copied_once()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "discfolio-migrate", Guid.NewGuid().ToString("N"));
+        var legacy = Path.Combine(root, "legacy");
+        Directory.CreateDirectory(Path.Combine(legacy, "cache"));
+        File.WriteAllText(Path.Combine(legacy, "settings.json"), "{\"Recent\":[{\"Title\":\"Kept\"}]}");
+        File.WriteAllText(Path.Combine(legacy, "cache", "art.bin"), "art");
+        File.WriteAllText(Path.Combine(legacy, "session.log"), "opened");
+        var locations = new EliteLevel.Paths.AppLocations(
+            Path.Combine(root, "config"),
+            Path.Combine(root, "cache"),
+            Path.Combine(root, "logs"),
+            Path.Combine(root, "docs"));
+
+        DiscfolioData.Migrate(legacy, locations);
+        DiscfolioData.Migrate(legacy, locations);
+
+        Assert.Contains("Kept", File.ReadAllText(Path.Combine(locations.Config, "settings.json")));
+        Assert.Equal("art", File.ReadAllText(Path.Combine(locations.Cache, "art.bin")));
+        Assert.Equal("opened", File.ReadAllText(Path.Combine(locations.Logs, "session.log")));
+        Assert.Equal("{\"Recent\":[{\"Title\":\"Kept\"}]}", File.ReadAllText(Path.Combine(legacy, "settings.json")));
     }
 
     [Fact]

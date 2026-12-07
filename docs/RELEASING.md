@@ -1,9 +1,9 @@
 # Releasing EliteLevel Discfolio
 
-The tag workflow builds the app, packs it with [Velopack](https://github.com/velopack/velopack), and publishes a GitHub release. Do the steps below on `main` after the version you want is merged.
+The tag workflow builds the app, packs it with Velopack 1.2.161, and publishes a GitHub release. Do the steps below on `main` after the version you want is merged.
 
 1. Set `<Version>` in `Directory.Build.props` to `X.Y.Z`.
-2. Add a `CHANGELOG.md` section headed `## X.Y.Z`. That section is the changelog in the GitHub release description, and it is the notes stored in the nupkg.
+2. Add a `CHANGELOG.md` section headed `## X.Y.Z`. That section is the What's new text. The Windows pack also stores it in the nupkg used only by the bridge workflow.
 3. Commit those changes.
 4. Tag `vX.Y.Z` and push the tag.
 
@@ -12,53 +12,37 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Pushing the tag starts `.github/workflows/release.yml`. It tests, publishes a self-contained build, runs `vpk pack`, and creates the GitHub release with `vpk upload github` using `GITHUB_TOKEN`. After the packs have uploaded, the workflow writes `SHA256SUMS.txt` from the digests of the files on that release and attaches it.
+Pushing the tag starts `.github/workflows/release.yml`. It tests, builds the installers, and creates the GitHub release with `GITHUB_TOKEN`. After the installers are uploaded, the workflow writes `SHA256SUMS.txt` from their digests, attaches it, and fills the Checksums block in the release notes.
 
-A prerelease tag has a hyphen after the version, for example `v0.4.0-beta.1`. The changelog heading must be `## 0.4.0-beta.1`. That tag is packed on the prerelease channel and uploaded as a GitHub pre-release. Any other `v*` tag is stable.
+A prerelease tag has a hyphen after the version, for example `v0.4.0-beta.1`. The changelog heading must be `## 0.4.0-beta.1`. That tag is uploaded as a GitHub pre-release. Any other `v*` tag is stable. The in-app check uses the latest stable release unless Settings selects prerelease.
 
 ## What a release contains
 
-`vpk pack` runs with `--delta none`. Delta packages are not built, and the workflow does not download the previous release. On Windows and macOS, `--noPortable` skips the portable zip. The Linux pack command in vpk 1.2.161 does not accept `--noPortable`, so the Linux job omits that flag. Linux still builds one AppImage, which is the full package, and does not produce a portable zip. The Linux upload is that renamed AppImage, the full nupkg, and `releases.linux-x64-<track>.json`.
-
-The files a person downloads are renamed after packing:
+The files a person downloads are:
 
 - `Discfolio-<version>-Windows-Setup.exe`
-- `Discfolio-<version>-macOS-AppleSilicon-Setup.pkg`
+- `Discfolio-<version>-macOS-AppleSilicon.pkg`
 - `Discfolio-<version>-Linux-x64.AppImage`
+- `SHA256SUMS.txt`
 
-`<version>` is the tag without the leading `v`, for example `0.6.2`. The setup program installs per user to `%LocalAppData%\Discfolio`. It adds Start Menu and Desktop shortcuts, uses the Discfolio icon, registers in Installed apps, and uninstalls cleanly. The pack id is `Discfolio`. The macOS pkg is unsigned. The Linux AppImage is attached when that pack succeeds.
+`<version>` is the tag without the leading `v`, for example `0.6.2`. GitHub also attaches the source zip and tarball. The release does not contain `*-full.nupkg`, `releases.*.json`, a portable zip, or a delta package.
 
-`vpk upload` sends the paths listed in `assets.<channel>.json`. The rename step writes the new download name into that file. The full nupkg and the releases index stay as `vpk` named them:
+Windows is Elite Level Installer. `vpk pack` builds Velopack's `Setup.exe` with `--packAuthors "Elite Level Software"` and `--shortcuts StartMenu,Desktop`. The installer embeds that Setup and is the file on the release. Just me, the default, installs to `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio` with no administrator. All users installs to `%ProgramFiles%\EliteLevelSoftware\Discfolio`. The macOS file is the package Velopack builds, renamed, then adjusted so Installer.app offers Just me and All users. Just me does not need an administrator. The Linux file is the AppImage Velopack builds, renamed. Linux is best-effort and does not fail the workflow. macOS is required. The hosted runner has no Apple Developer identity, so the package is unsigned.
 
-- `Discfolio-<version>-win-x64-<track>-full.nupkg`
-- `Discfolio-<version>-linux-x64-<track>-full.nupkg`
-- `Discfolio-<version>-osx-arm64-<track>-full.nupkg`
-- `releases.win-x64-<track>.json`
-- `releases.linux-x64-<track>.json`
-- `releases.osx-arm64-<track>.json`
+`SHA256SUMS.txt` lists the installers that were uploaded, under the names above. It is written from the GitHub asset digests. It does not list itself or the source archives.
 
-`<track>` is `stable` or `prerelease`.
+The release notes start with a download link for each system, then What's new from the changelog, then a collapsed Checksums block.
 
-The in-app updater uses `GithubSource` against this public repository. It loads `releases.<channel>.json` from each recent GitHub release, then downloads the `FileName` recorded in that file. That name is the full nupkg. The setup program, the pkg, and the AppImage are not in the feed, so renaming them leaves updates working.
+CI on a pull request builds the branded installer on Windows and runs the install and relocation smoke tests. It also packs the Linux AppImage and does not upload it. The macOS pack runs only from a workflow dispatch.
 
-On Linux, applying an update extracts the `.AppImage` stored inside the nupkg. That entry is named `Discfolio.AppImage`. The updater moves it onto the AppImage that is running, which is the path in `$APPIMAGE`. It does not look up the AppImage by its name on the GitHub release. An AppImage downloaded under the new name still updates.
+## The one bridge release
 
-`SHA256SUMS.txt` lists every other file on the release, under the name that was uploaded. It is written from the GitHub asset digests after the packs upload, so a renamed installer is hashed under the new name. The checksum file is attached after that list is written, and it does not include its own digest.
+Discfolio 0.6.2 can only update from `releases.<channel>.json` and a full nupkg on this repository. Velopack 1.2.161 looks at the first ten releases. After this layout is tagged and `SHA256SUMS.txt` is attached, run `.github/workflows/velopack-bridge.yml` once for that tag. It uploads only the full package and the releases index for Windows, Linux, and macOS.
 
-The Windows channel is `win-x64-stable` or `win-x64-prerelease`. Linux uses `linux-x64-stable` or `linux-x64-prerelease`. macOS uses `osx-arm64-stable` or `osx-arm64-prerelease`. Windows is required and is published first. The Linux pack is best-effort and does not fail the workflow. The macOS pack is required. If it fails, the workflow fails. The Windows release is already published by then.
-
-The release description starts with a Download table for the three installers, then a section named "Auto-updater files (you don't need these)", then the changelog notes for that version. The notes stored in the nupkg stay the changelog text, which is what the update dialog shows.
-
-The macOS job runs on `macos-latest`. That image's `/bin/bash` is bash 3.2, and the script uses `set -u`. On bash 3.2, expanding an empty array (`"${name[@]}"`) is an unbound variable. A stable tag left `pre` empty, so the job exited with `pre[@]: unbound variable` before `vpk` ran. `continue-on-error` still marked the release workflow successful, and v0.4.0 shipped with no macOS files. The script now keeps each `vpk` argument list non-empty and appends `--pre` only for a prerelease tag.
-
-`vpk` 1.2.161 builds the `.app` bundle and accepts only an `.icns` icon. The file is `src/EliteLevel.Disc.App/Assets/icon.icns`, the 128×128 `icon.png` stored as an `ic07` image. It is not an Avalonia resource. A PNG is rejected. Before upload, the job checks for `Discfolio-<version>-osx-arm64-<track>-full.nupkg`, `releases.osx-arm64-<track>.json`, and the setup pkg, then renames the pkg. A portable zip or a delta package fails the job.
-
-The hosted runner has no Apple Developer identity, so the pkg and the app are unsigned and not notarized. Gatekeeper asks before the app opens. Signing needs a Developer ID and a notary profile, which this workflow does not have.
-
-CI on pull requests also runs `vpk pack` for Windows and for Linux, and does not upload. Windows uses `--delta none` and `--noPortable`. Linux uses `--delta none` and does not pass `--noPortable`. Each job renames the download the same way as the tag workflow and checks that the full nupkg and the releases index kept their names. The macOS pack dry run starts only from a workflow dispatch, so it does not block a pull request. The version packed there is the `<Version>` in `Directory.Build.props`. The tag workflow packs the version from the tag.
+People on 0.6.2 then install this build into `%LocalAppData%\Discfolio`. The next start moves that folder. Later tags do not run the bridge, and their releases must not contain the feed files. The details and the ten-release limit are in [installer.md](installer.md).
 
 ## Updates
 
-The app reads the public GitHub releases for `EliteLevelSoftware/EliteLevelDiscfolio`. Users do not need a token.
+The installed app reads the public GitHub releases for `EliteLevelSoftware/EliteLevelDiscfolio`. It downloads the installer for this system and checks `SHA256SUMS.txt`. Users do not need a token.
 
-A private feed is an override. Set the update source in Settings, and provide a token with the `DISCFOLIO_UPDATE_TOKEN` environment variable or with `UpdateToken` in the user settings file. Neither value is part of the build. A public repository, or a public releases repository, does not need a token.
+A private repository is an override. Set the update source in Settings, and provide a token with the `DISCFOLIO_UPDATE_TOKEN` environment variable or with `UpdateToken` in the user settings file. Neither value is part of the build.

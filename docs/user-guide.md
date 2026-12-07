@@ -14,7 +14,7 @@ Search matches file names, the title and the title ID. The library tile uses the
 
 PlayStation 3 images and folder dumps are read from `PARAM.SFO` (`TITLE`, `TITLE_ID`, `APP_VER` or `VERSION`, `CATEGORY`, `PARENTAL_LEVEL`), `ICON0.PNG`, and `PIC1.PNG` (`PIC0.PNG` when `PIC1.PNG` is absent). `PS3_DISC.SFB` or `PS3_GAME` may sit at the image root or up to two folders down, and the shallowest match is used. Xbox 360 reads the title ID and version from the `default.xex` execution info, and the title and title image from the embedded XDBF resource. `nxeart` is used as banner art when it is an image. Original Xbox reads the title and title ID from the `default.xbe` certificate, and the title image from `$$XTIMAGE` when that section contains a PNG or JPEG. `default.xex` and `default.xbe` are found the same way, up to two folders down. A Nintendo Switch NSP or XCI lists the container without keys. Settings can point at your `prod.keys` (and `title.keys` in that folder). With those keys, RomFS and ExeFS open, and the title, title ID, version, and icon come from the control NCA (`control.nacp` and `icon_AmericanEnglish.dat`). A plain ISO keeps the volume label. If `autorun.inf` has an `icon=` line that points at an image file, that file is the icon. An icon line such as `setup.exe,0` is left unused.
 
-The bytes are read in memory. Art and the title are then stored in the Discfolio data folder (the `EliteLevel/Discfolio` folder under the account's application data), keyed by a reader version, path, size and modification time. An entry from an older reader is computed again. Reopening the library uses that cache. Nothing is written next to the image, and the image is not modified.
+The bytes are read in memory. Art and the title are then stored in the Discfolio cache, keyed by a reader version, path, size and modification time. The image itself is not modified. Settings live in the EliteLevelSoftware config folder, and logs live beside the cache. On Windows that is `%AppData%\EliteLevelSoftware\Discfolio` for settings and `%LocalAppData%\EliteLevelSoftware\Discfolio` for cache and logs. The first launch copies an older `%AppData%\EliteLevel\Discfolio` folder and leaves the original in place. See [docs/installer.md](docs/installer.md).
 
 Right-click a library or recent tile and choose Remove from library, or use the same button on the side card. That removes the entry and deletes its cached art and metadata. The image file is not deleted or changed. Clear missing, on the library and on Open images, removes entries whose file or folder is no longer there. A drive entry is marked Drive. It counts as missing when that drive has no disc, and Clear missing is the only thing that removes it. A long title wraps to two lines on the side card, the hero, and the tiles. Point at the title to see the full text.
 
@@ -24,15 +24,13 @@ PlayStation 3 game data on a physical disc is encrypted. The file list is readab
 
 ## Updates
 
-Install Discfolio from the GitHub release for EliteLevelSoftware/EliteLevelDiscfolio. The installers are `Discfolio-<version>-Windows-Setup.exe`, `Discfolio-<version>-macOS-AppleSilicon-Setup.pkg`, and `Discfolio-<version>-Linux-x64.AppImage`. `<version>` is the release version, for example `0.6.2`.
+Install Discfolio from the GitHub release for EliteLevelSoftware/EliteLevelDiscfolio. The installers are `Discfolio-<version>-Windows-Setup.exe`, `Discfolio-<version>-macOS-AppleSilicon.pkg`, and `Discfolio-<version>-Linux-x64.AppImage`. `<version>` is the release version, for example `0.6.2`.
 
 The installed app checks those public releases. The check runs on startup unless you turn it off under Settings. Check now uses the same source. The channel is stable or prerelease. Stable is the default.
 
-The check downloads the `*-full.nupkg` package named in `releases.*.json`. Those files are on the release for the updater.
+The check downloads the installer for this system and reads `SHA256SUMS.txt` from the same release. The file is kept only when the digest matches. Choose OK to run the installer and restart. Not now leaves the download unused.
 
-When a newer release is listed, Discfolio shows Update available and downloads it in the background. Choose OK to restart and install it. Not now leaves the download unused. Discfolio does not install an update by itself.
-
-Leave the update source blank. That selects the public releases, and no token is required. A different feed can be pasted there. A private feed can read a token from the `DISCFOLIO_UPDATE_TOKEN` environment variable, or from `UpdateToken` in the local settings file. A public repository does not need either. The build never contains a token.
+Leave the update source blank. That selects the public releases, and no token is required. A different GitHub repository can be pasted there. A private repository can read a token from the `DISCFOLIO_UPDATE_TOKEN` environment variable, or from `UpdateToken` in the local settings file. A public repository does not need either. The build never contains a token.
 
 A copy you start from `dotnet run`, or from a folder that was not installed, has nothing to update. Check now says so.
 

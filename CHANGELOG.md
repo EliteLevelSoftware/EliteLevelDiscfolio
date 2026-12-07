@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- The window, cards and controls use the warm oxblood surfaces and 1px red-brown frames. Each view keeps a single gold primary button. Remove from library and Clear missing use danger text on a neutral button.
-- The status bar and the About dialog read Discfolio, the assembly version, and "by Elite Level Software".
+## 0.7.0
+
+- Elite Level Installer. Windows has a new installer window that asks Just me (the default, no administrator, `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio`) or All users (`%ProgramFiles%\EliteLevelSoftware\Discfolio`). macOS offers the same two choices. Linux is still one AppImage.
+- Updates download the installer for your system from the release, check it against `SHA256SUMS.txt`, and run it when you choose Restart to update. Releases now carry one installer per system and `SHA256SUMS.txt`.
+- An install made by 0.6.2 or earlier is moved into the Elite Level Software folder the first time 0.7.0 starts, with no prompt. Shortcuts and the Installed apps entry follow it. Settings, the library cache and logs are copied to `EliteLevelSoftware\Discfolio` folders, and the old settings copy is removed after three successful launches.
+- The window, cards and controls use the Elite Level Design System v3 surfaces and frames. The status bar and the About dialog show the version and "by Elite Level Software".
 
 ## 0.6.2
 

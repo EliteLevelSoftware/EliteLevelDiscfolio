@@ -465,10 +465,10 @@
                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource ElText2Brush}"
                            Text="Right-click a library tile to remove it. That deletes the entry and its cached art only. The image file stays where it is. Clear missing drops entries whose files are gone. A drive entry is missing when that drive has no disc, and it stays until you click Clear missing."/>
                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource ElText2Brush}"
-                           Text="Settings can check the public GitHub releases for an update. An available update downloads in the background and is installed only after you choose OK."/>
+                           Text="Settings can check the public GitHub releases for an update. The installer is checked against SHA256SUMS.txt and Discfolio restarts only after you choose OK."/>
                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource ElTextMutedBrush}"
                            Text="PlayStation, Xbox and Nintendo are trademarks of their owners. Elite Level Software is not affiliated with them."/>
-                <TextBlock Text="A product of Elite Level" Foreground="{StaticResource ElTextMutedBrush}"/>
+                <TextBlock Text="{Binding CreditLine}" Foreground="{StaticResource ElTextMutedBrush}" TextWrapping="Wrap"/>
               </StackPanel>
             </ScrollViewer>
           </Grid>

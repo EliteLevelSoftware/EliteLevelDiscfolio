@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EliteLevel.Install</RootNamespace>
+    <AssemblyName>EliteLevel.Install</AssemblyName>
+    <Description>Install layout and relocation decisions shared by Elite Level Software applications.</Description>
+  </PropertyGroup>
+</Project>

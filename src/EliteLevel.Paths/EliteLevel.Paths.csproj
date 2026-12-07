@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EliteLevel.Paths</RootNamespace>
+    <AssemblyName>EliteLevel.Paths</AssemblyName>
+    <Description>Per-application folders for Elite Level Software. Designed to move into its own package later.</Description>
+  </PropertyGroup>
+</Project>

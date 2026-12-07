@@ -41,26 +41,29 @@ public sealed class RecentRecord
 public static class SettingsStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-    private static string _directory = DefaultDirectory();
+    private static string _directory = DiscfolioData.Locations.Config;
+    private static string _cache = DiscfolioData.Locations.Cache;
+    private static string _logs = DiscfolioData.Locations.Logs;
 
-    /// <summary>Discfolio data folder. Tests point this at a temporary directory.</summary>
+    /// <summary>Settings folder. Tests point this at a temporary directory.</summary>
     public static string DirectoryPath => _directory;
 
     public static string FilePath => Path.Combine(_directory, "settings.json");
 
-    public static string CacheDirectory => Path.Combine(_directory, "cache");
+    public static string CacheDirectory => _cache;
+
+    public static string LogsDirectory => _logs;
 
     public static void UseDirectory(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         Directory.CreateDirectory(directory);
         _directory = directory;
+        _cache = Path.Combine(directory, "cache");
+        _logs = Path.Combine(directory, "logs");
     }
 
-    public static string DefaultDirectory() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "EliteLevel",
-        "Discfolio");
+    public static string DefaultDirectory() => DiscfolioData.Locations.Config;
 
     public static AppSettings Load()
     {

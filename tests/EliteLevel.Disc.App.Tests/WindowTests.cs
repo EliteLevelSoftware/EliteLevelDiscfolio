@@ -73,6 +73,8 @@ public class WindowTests
         Assert.True(window.IsVisible);
         Assert.True(model.ShowEmpty);
         Assert.Equal("Read-only library", "Read-only library");
+        Assert.Contains("by Elite Level Software", model.CreditLine);
+        Assert.Contains(model.VersionLabel, model.CreditLine);
         window.Close();
     }
 
@@ -91,10 +93,16 @@ public class WindowTests
 
             var accountSettings = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "EliteLevelSoftware",
+                "Discfolio",
+                "settings.json");
+            var legacySettings = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "EliteLevel",
                 "Discfolio",
                 "settings.json");
             var before = File.Exists(accountSettings) ? await File.ReadAllBytesAsync(accountSettings) : null;
+            var legacyBefore = File.Exists(legacySettings) ? await File.ReadAllBytesAsync(legacySettings) : null;
 
             var window = new MainWindow();
             window.Show();
@@ -114,6 +122,8 @@ public class WindowTests
             Assert.Contains("NORTHWIND", await File.ReadAllTextAsync(SettingsStore.FilePath));
             var after = File.Exists(accountSettings) ? await File.ReadAllBytesAsync(accountSettings) : null;
             Assert.Equal(before, after);
+            var legacyAfter = File.Exists(legacySettings) ? await File.ReadAllBytesAsync(legacySettings) : null;
+            Assert.Equal(legacyBefore, legacyAfter);
             Assert.Equal(new[] { "northwind.iso" }, Directory.GetFiles(directory).Select(Path.GetFileName).ToArray());
 
             model.SearchText = "NORTHWIND";

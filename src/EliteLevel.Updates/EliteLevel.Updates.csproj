@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EliteLevel.Updates</RootNamespace>
+    <AssemblyName>EliteLevel.Updates</AssemblyName>
+    <Description>GitHub release checks shared by Elite Level Software applications.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EliteLevel.Install\EliteLevel.Install.csproj" />
+  </ItemGroup>
+</Project>

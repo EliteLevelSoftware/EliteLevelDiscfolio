@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EliteLevel.MacPackage</RootNamespace>
+    <AssemblyName>EliteLevel.MacPackage</AssemblyName>
+    <Description>Enables Just me and All users on a macOS package.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EliteLevel.Install\EliteLevel.Install.csproj" />
+  </ItemGroup>
+</Project>

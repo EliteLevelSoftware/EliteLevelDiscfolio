@@ -25,13 +25,11 @@ A read-only explorer for console disc images and folder dumps.
 
 Installers are on the [releases](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases) page. `<version>` is the release version, for example `0.6.2`.
 
-`Discfolio-<version>-Windows-Setup.exe` installs per user to `%LocalAppData%\Discfolio`, adds Start Menu and Desktop shortcuts, and registers in Installed apps. It does not need administrator rights. Uninstall from Installed apps.
+`Discfolio-<version>-Windows-Setup.exe` is Elite Level Installer. It installs per user to `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio`, adds a Start Menu folder named Elite Level Software and a Desktop shortcut, and registers in Installed apps. It does not need administrator rights. Uninstall from Installed apps.
 
-`Discfolio-<version>-macOS-AppleSilicon-Setup.pkg` is the Apple silicon installer. It is unsigned, so Gatekeeper asks before the app opens. `Discfolio-<version>-Linux-x64.AppImage` is the Linux build. Mark it executable, then run it. The AppImage is attached when that pack succeeds.
+`Discfolio-<version>-macOS-AppleSilicon.pkg` is the Apple silicon installer. It is unsigned, so Gatekeeper asks before the app opens. `Discfolio-<version>-Linux-x64.AppImage` is the Linux build. Mark it executable, then run it.
 
-`SHA256SUMS.txt` is the SHA-256 digest of the files on that release. The same release includes `*-full.nupkg` packages and `releases.*.json` files. Those are what Discfolio's built-in updater downloads.
-
-Discfolio checks those public releases for updates when it starts. That check is on by default and can be turned off under Settings. Check now is there too, along with the channel: stable or prerelease. When an update is available, a notice downloads it in the background. Discfolio restarts only after you choose OK. The public releases need no token.
+`SHA256SUMS.txt` is the SHA-256 digest of those installers. Discfolio checks the public releases, downloads the installer for this system, and accepts it only when the digest matches. The layout, the move from older installs, and the one-time bridge for the previous updater are described in [docs/installer.md](docs/installer.md).
 
 You can also build from source.
 

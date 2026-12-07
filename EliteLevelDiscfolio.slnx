@@ -4,9 +4,18 @@
     <Project Path="src/EliteLevel.Disc.App/EliteLevel.Disc.App.csproj" />
     <Project Path="src/EliteLevel.Disc.Cli/EliteLevel.Disc.Cli.csproj" />
     <Project Path="src/EliteLevel.Disc.Core/EliteLevel.Disc.Core.csproj" />
+    <Project Path="src/EliteLevel.Install/EliteLevel.Install.csproj" />
+    <Project Path="src/EliteLevel.Installer/EliteLevel.Installer.csproj" />
+    <Project Path="src/EliteLevel.Paths/EliteLevel.Paths.csproj" />
+    <Project Path="src/EliteLevel.Updates/EliteLevel.Updates.csproj" />
+    <Project Path="tools/EliteLevel.MacPackage/EliteLevel.MacPackage.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EliteLevel.Disc.App.Tests/EliteLevel.Disc.App.Tests.csproj" />
     <Project Path="tests/EliteLevel.Disc.Core.Tests/EliteLevel.Disc.Core.Tests.csproj" />
+    <Project Path="tests/EliteLevel.Installer.Tests/EliteLevel.Installer.Tests.csproj" />
+    <Project Path="tests/EliteLevel.Install.Tests/EliteLevel.Install.Tests.csproj" />
+    <Project Path="tests/EliteLevel.Paths.Tests/EliteLevel.Paths.Tests.csproj" />
+    <Project Path="tests/EliteLevel.Updates.Tests/EliteLevel.Updates.Tests.csproj" />
   </Folder>
 </Solution>

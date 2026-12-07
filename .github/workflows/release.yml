@@ -53,7 +53,6 @@ jobs:
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          track="${{ steps.version.outputs.track }}"
           awk -v ver="$version" '
             $0 == "## " ver { found=1; next }
             found && /^## / { exit }
@@ -63,35 +62,33 @@ jobs:
             echo "CHANGELOG.md has no notes for $version" >&2
             exit 1
           fi
-          cat > release-body.md <<'EOF'
+          cat > release-body.md <<EOF
           ## Download
 
-          | File | What it is |
-          |---|---|
-          | `Discfolio-VERSION-Windows-Setup.exe` | Windows installer. Installs per user to `%LocalAppData%\Discfolio`, adds Start Menu and Desktop shortcuts, and does not need administrator rights. |
-          | `Discfolio-VERSION-macOS-AppleSilicon-Setup.pkg` | macOS installer for Apple silicon. Unsigned, so Gatekeeper asks before the app opens. |
-          | `Discfolio-VERSION-Linux-x64.AppImage` | Linux AppImage for x64. Mark it executable and run it. Attached when the Linux pack succeeds. |
+          ### Windows
+          [Discfolio-${version}-Windows-Setup.exe](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/${GITHUB_REF_NAME}/Discfolio-${version}-Windows-Setup.exe)
 
-          `SHA256SUMS.txt` is the SHA-256 digest of the files on this release.
+          ### macOS
+          [Discfolio-${version}-macOS-AppleSilicon.pkg](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/${GITHUB_REF_NAME}/Discfolio-${version}-macOS-AppleSilicon.pkg)
 
-          ## Auto-updater files (you don't need these)
+          ### Linux
+          [Discfolio-${version}-Linux-x64.AppImage](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/${GITHUB_REF_NAME}/Discfolio-${version}-Linux-x64.AppImage)
 
-          Discfolio's built-in updater downloads these files. Leave them on the release.
+          ## What's new
 
-          | File | What it is |
-          |---|---|
-          | `Discfolio-VERSION-win-x64-TRACK-full.nupkg` | Windows update package. |
-          | `Discfolio-VERSION-linux-x64-TRACK-full.nupkg` | Linux update package. |
-          | `Discfolio-VERSION-osx-arm64-TRACK-full.nupkg` | macOS update package. |
-          | `releases.win-x64-TRACK.json` | Windows update index. |
-          | `releases.linux-x64-TRACK.json` | Linux update index. |
-          | `releases.osx-arm64-TRACK.json` | macOS update index. |
-
-          ## VERSION
           EOF
-          sed "s/VERSION/${version}/g; s/TRACK/${track}/g" release-body.md > release-body.out
-          mv release-body.out release-body.md
           cat release-notes.md >> release-body.md
+          cat >> release-body.md <<'EOF'
+
+          <details>
+          <summary>Checksums</summary>
+
+          ```
+          CHECKSUMS_PENDING
+          ```
+
+          </details>
+          EOF
       - name: Publish
         run: dotnet publish src/EliteLevel.Disc.App/EliteLevel.Disc.App.csproj -c Release -r win-x64 --self-contained true -o artifacts/pack
       - name: Install vpk
@@ -99,33 +96,34 @@ jobs:
         run: |
           dotnet tool install --global vpk --version 1.2.161
           "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append
-      - name: Pack
+      - name: Pack and wrap
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Continue"
-          $PSNativeCommandUseErrorActionPreference = $false
+          $ErrorActionPreference = "Stop"
           $channel = "win-x64-${{ steps.version.outputs.track }}"
-          $out = "artifacts/velopack"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          & vpk --yes pack --packId Discfolio --packVersion "${{ steps.version.outputs.version }}" --packDir artifacts/pack --mainExe Discfolio.exe --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.ico --channel $channel --shortcuts Desktop,StartMenuRoot --delta none --noPortable --releaseNotes release-notes.md --outputDir $out
+          New-Item -ItemType Directory -Force artifacts/velopack | Out-Null
+          vpk --yes pack --packId Discfolio --packVersion "${{ steps.version.outputs.version }}" --packDir artifacts/pack --mainExe Discfolio.exe --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.ico --channel $channel --shortcuts StartMenu,Desktop --delta none --noPortable --releaseNotes release-notes.md --outputDir artifacts/velopack
           if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
-          bash scripts/rename-release-assets.sh $out "${{ steps.version.outputs.version }}" windows $channel
-          if ($LASTEXITCODE -ne 0) { throw "rename failed" }
-          Get-ChildItem $out | Select-Object -ExpandProperty Name
-      - name: Upload
-        shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $channel = "win-x64-${{ steps.version.outputs.track }}"
-          $upload = @("upload","github","--outputDir","artifacts/velopack","--channel",$channel,"--repoUrl","https://github.com/EliteLevelSoftware/EliteLevelDiscfolio","--token",$env:GITHUB_TOKEN,"--publish","--releaseName","EliteLevel Discfolio ${{ steps.version.outputs.version }}","--tag","${{ github.ref_name }}")
-          if ("${{ steps.version.outputs.track }}" -eq "prerelease") { $upload += "--pre" }
-          & vpk @upload
-          if ($LASTEXITCODE -ne 0) { throw "vpk upload failed" }
-      - name: Describe the release
+          $setup = Get-ChildItem artifacts/velopack -Filter *Setup.exe | Select-Object -First 1
+          if (-not $setup) { throw "Setup.exe was not packed" }
+          dotnet publish src/EliteLevel.Installer/EliteLevel.Installer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:SetupExe=$($setup.FullName)" -o artifacts/installer
+          if ($LASTEXITCODE -ne 0) { throw "installer publish failed" }
+          Copy-Item artifacts/installer/EliteLevel.Installer.exe "artifacts/Discfolio-${{ steps.version.outputs.version }}-Windows-Setup.exe"
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" --repo EliteLevelSoftware/EliteLevelDiscfolio --notes-file release-body.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(release create "${GITHUB_REF_NAME}"
+            --repo EliteLevelSoftware/EliteLevelDiscfolio
+            --title "EliteLevel Discfolio ${{ steps.version.outputs.version }}"
+            --notes-file release-body.md
+            "artifacts/Discfolio-${{ steps.version.outputs.version }}-Windows-Setup.exe")
+          if [[ "${{ steps.version.outputs.track }}" == prerelease ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
 
   linux:
     name: Linux pack
@@ -147,7 +145,7 @@ jobs:
           ' CHANGELOG.md > release-notes.md
       - name: Publish and pack
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -159,23 +157,9 @@ jobs:
           if [[ "$tag" == *-* ]]; then track=prerelease; else track=stable; fi
           channel="linux-x64-$track"
           mkdir -p artifacts/velopack
-          # vpk 1.2.161 removes --noPortable from the Linux pack command.
-          # Passing it stops the pack before an AppImage is written.
           vpk --yes pack --packId Discfolio --packVersion "$tag" --packDir artifacts/pack --mainExe Discfolio --packTitle "EliteLevel Discfolio" --packAuthors "Elite Level Software" --icon src/EliteLevel.Disc.App/Assets/icon.png --channel "$channel" --delta none --releaseNotes release-notes.md --outputDir artifacts/velopack
           bash scripts/rename-release-assets.sh artifacts/velopack "$tag" linux "$channel"
-          upload=(
-            vpk upload github
-            --outputDir artifacts/velopack
-            --channel "$channel"
-            --repoUrl https://github.com/EliteLevelSoftware/EliteLevelDiscfolio
-            --token "$GITHUB_TOKEN"
-            --publish
-            --merge
-            --releaseName "EliteLevel Discfolio $tag"
-            --tag "$GITHUB_REF_NAME"
-          )
-          if [[ "$track" == prerelease ]]; then upload+=(--pre); fi
-          "${upload[@]}"
+          gh release upload "$GITHUB_REF_NAME" "artifacts/velopack/Discfolio-${tag}-Linux-x64.AppImage" --repo EliteLevelSoftware/EliteLevelDiscfolio --clobber
 
   macos:
     name: macOS pack
@@ -196,21 +180,16 @@ jobs:
           ' CHANGELOG.md > release-notes.md
       - name: Publish and pack
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           dotnet publish src/EliteLevel.Disc.App/EliteLevel.Disc.App.csproj -c Release -r osx-arm64 --self-contained true -o artifacts/pack
           dotnet tool install --global vpk --version 1.2.161
           export PATH="$PATH:$HOME/.dotnet/tools"
           tag="${GITHUB_REF_NAME#v}"
-          # macos-latest is bash 3.2. With set -u, "${pre[@]}" on an empty array
-          # is an unbound variable, so a stable tag exited before vpk
-          # (pre[@]: unbound variable). Keep each argument list non-empty and
-          # append --pre only for a prerelease tag.
           if [[ "$tag" == *-* ]]; then track=prerelease; else track=stable; fi
           channel="osx-arm64-$track"
           mkdir -p artifacts/velopack
-          # vpk builds the .app bundle and accepts only an .icns icon.
           vpk --yes pack \
             --packId Discfolio \
             --packVersion "$tag" \
@@ -225,20 +204,8 @@ jobs:
             --releaseNotes release-notes.md \
             --outputDir artifacts/velopack
           bash scripts/rename-release-assets.sh artifacts/velopack "$tag" macos "$channel"
-          ls -la artifacts/velopack
-          upload=(
-            vpk upload github
-            --outputDir artifacts/velopack
-            --channel "$channel"
-            --repoUrl https://github.com/EliteLevelSoftware/EliteLevelDiscfolio
-            --token "$GITHUB_TOKEN"
-            --publish
-            --merge
-            --releaseName "EliteLevel Discfolio $tag"
-            --tag "$GITHUB_REF_NAME"
-          )
-          if [[ "$track" == prerelease ]]; then upload+=(--pre); fi
-          "${upload[@]}"
+          dotnet run --project tools/EliteLevel.MacPackage/EliteLevel.MacPackage.csproj -c Release -- "artifacts/velopack/Discfolio-${tag}-macOS-AppleSilicon.pkg"
+          gh release upload "$GITHUB_REF_NAME" "artifacts/velopack/Discfolio-${tag}-macOS-AppleSilicon.pkg" --repo EliteLevelSoftware/EliteLevelDiscfolio --clobber
 
   checksums:
     name: SHA256SUMS
@@ -246,59 +213,48 @@ jobs:
     if: always() && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Write checksums for the uploaded assets
+      - name: Write checksums for the installers
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           repo=EliteLevelSoftware/EliteLevelDiscfolio
           tag="${GITHUB_REF_NAME#v}"
-          if [[ "$tag" == *-* ]]; then track=prerelease; else track=stable; fi
           release_json=$(mktemp)
           ready=0
           for _ in 1 2 3 4 5 6; do
             gh api "repos/${repo}/releases/tags/${GITHUB_REF_NAME}" > "$release_json"
-            if jq -e '.assets | length > 0 and all(.[]; .digest != null and .digest != "")' "$release_json" >/dev/null; then
+            if jq -e --arg name "Discfolio-${tag}-Windows-Setup.exe" '.assets | any(.name == $name) and all(.digest != null and .digest != "")' "$release_json" >/dev/null; then
               ready=1
               break
             fi
             sleep 10
           done
           if [[ "$ready" -ne 1 ]]; then
-            echo "a release asset is missing a digest" >&2
+            echo "the Windows installer is missing a digest" >&2
             exit 1
           fi
-          jq -r '.assets[] | select(.name != "SHA256SUMS.txt") | "\(.digest | sub("^sha256:"; "") | ascii_downcase)  \(.name)"' "$release_json" \
-            | LC_ALL=C sort -k2 > SHA256SUMS.txt
-          if ! grep -E -q '^[0-9a-f]{64}  [^ ].+$' SHA256SUMS.txt; then
-            echo "SHA256SUMS.txt is empty or malformed" >&2
+          if jq -e '.assets[] | select(.name | test("\\.nupkg$|^releases\\..*\\.json$|Portable\\.zip$"))' "$release_json" >/dev/null; then
+            echo "the release contains a Velopack feed file" >&2
+            jq -r '.assets[].name' "$release_json" >&2
             exit 1
           fi
-          if grep -E -v '^[0-9a-f]{64}  [^ ].+$' SHA256SUMS.txt; then
-            echo "SHA256SUMS.txt has a line that is not a digest" >&2
+          jq -r --arg tag "$tag" '
+            .assets[]
+            | select(.name == ("Discfolio-" + $tag + "-Windows-Setup.exe")
+                or .name == ("Discfolio-" + $tag + "-macOS-AppleSilicon.pkg")
+                or .name == ("Discfolio-" + $tag + "-Linux-x64.AppImage"))
+            | "\(.digest | sub("^sha256:"; "") | ascii_downcase)  \(.name)"
+          ' "$release_json" | LC_ALL=C sort -k2 > SHA256SUMS.txt
+          if ! grep -F -q "  Discfolio-${tag}-Windows-Setup.exe" SHA256SUMS.txt; then
+            echo "SHA256SUMS.txt is missing the Windows installer" >&2
             exit 1
-          fi
-          if grep -E '(Portable\.zip|-delta\.nupkg)$' SHA256SUMS.txt; then
-            echo "a portable zip or delta package was uploaded" >&2
-            exit 1
-          fi
-          require_name() {
-            if ! grep -F -q "  $1" SHA256SUMS.txt; then
-              echo "SHA256SUMS.txt is missing $1" >&2
-              exit 1
-            fi
-          }
-          require_name "Discfolio-${tag}-Windows-Setup.exe"
-          require_name "Discfolio-${tag}-win-x64-${track}-full.nupkg"
-          require_name "releases.win-x64-${track}.json"
-          if grep -F -q "linux-x64-${track}" SHA256SUMS.txt || grep -F -q "Linux-x64.AppImage" SHA256SUMS.txt; then
-            require_name "Discfolio-${tag}-Linux-x64.AppImage"
-            require_name "Discfolio-${tag}-linux-x64-${track}-full.nupkg"
-            require_name "releases.linux-x64-${track}.json"
-          fi
-          if grep -F -q "osx-arm64-${track}" SHA256SUMS.txt || grep -F -q "macOS-AppleSilicon-Setup.pkg" SHA256SUMS.txt; then
-            require_name "Discfolio-${tag}-macOS-AppleSilicon-Setup.pkg"
-            require_name "Discfolio-${tag}-osx-arm64-${track}-full.nupkg"
-            require_name "releases.osx-arm64-${track}.json"
           fi
           gh release upload "$GITHUB_REF_NAME" SHA256SUMS.txt --repo "$repo" --clobber
+          gh release view "$GITHUB_REF_NAME" --repo "$repo" --json body --jq .body > release-notes-current.md
+          awk '
+            NR == FNR { sums = sums $0 ORS; next }
+            $0 == "CHECKSUMS_PENDING" { printf "%s", sums; next }
+            { print }
+          ' SHA256SUMS.txt release-notes-current.md > release-body.md
+          gh release edit "$GITHUB_REF_NAME" --repo "$repo" --notes-file release-body.md

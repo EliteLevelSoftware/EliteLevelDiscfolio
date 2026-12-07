@@ -1,36 +1,16 @@
-using System.Runtime.InteropServices;
-using Velopack;
-using Velopack.Sources;
+using EliteLevel.Updates;
 
 namespace EliteLevel.Disc.App.Services;
 
 /// <summary>
 /// The public GitHub releases for EliteLevelSoftware/EliteLevelDiscfolio.
 /// A token is not required. <see cref="TokenEnvironmentVariable"/> or a saved
-/// <see cref="AppSettings.UpdateToken"/> is only an override for a private feed.
+/// <see cref="AppSettings.UpdateToken"/> is only an override for a private repository.
 /// </summary>
 public static class UpdateFeed
 {
     public const string DefaultRepository = "https://github.com/EliteLevelSoftware/EliteLevelDiscfolio";
     public const string TokenEnvironmentVariable = "DISCFOLIO_UPDATE_TOKEN";
-
-    public static string RuntimeId()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return "win-x64";
-        }
-
-        if (OperatingSystem.IsMacOS())
-        {
-            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "osx-arm64" : "osx-x64";
-        }
-
-        return RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "linux-arm64" : "linux-x64";
-    }
-
-    public static string ChannelName(string? track) =>
-        RuntimeId() + "-" + (track == "prerelease" ? "prerelease" : "stable");
 
     public static string RepositoryUrl(string? configured)
     {
@@ -84,6 +64,47 @@ public static class UpdateFeed
         return repo.Length > 0 && !repo.Contains('/');
     }
 
+    public static (string Owner, string Name) RepositoryParts(string url)
+    {
+        const string prefix = "https://github.com/";
+        var rest = url[prefix.Length..];
+        var slash = rest.IndexOf('/');
+        return (rest[..slash], rest[(slash + 1)..]);
+    }
+
+    public static string InstallerAssetName(string version)
+    {
+        var suffix = OperatingSystem.IsWindows()
+            ? "Windows-Setup.exe"
+            : OperatingSystem.IsMacOS()
+                ? "macOS-AppleSilicon.pkg"
+                : "Linux-x64.AppImage";
+        return "Discfolio-" + version + "-" + suffix;
+    }
+
+    public static bool IsInstalled()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE")))
+        {
+            return true;
+        }
+
+        var directory = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (directory.Contains(".app" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || directory.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (HasUpdater(directory))
+        {
+            return true;
+        }
+
+        var parent = Path.GetDirectoryName(directory);
+        return parent is not null && HasUpdater(parent);
+    }
+
     public static string? ResolveToken(string? settingsToken)
     {
         var env = Environment.GetEnvironmentVariable(TokenEnvironmentVariable);
@@ -100,26 +121,54 @@ public static class UpdateFeed
         return null;
     }
 
-    public static IUpdateSource CreateSource(string? configured, string? token, bool prerelease)
+    public static async Task<PreparedUpdate> PrepareAsync(AppSettings settings, string currentVersion, IProgress<int>? progress, CancellationToken cancellationToken)
     {
-        var url = RepositoryUrl(configured);
-        if (IsGitHubRepository(url))
+        var url = RepositoryUrl(settings.UpdateSource);
+        if (!IsGitHubRepository(url))
         {
-            return new GithubSource(url, string.IsNullOrWhiteSpace(token) ? null : token, prerelease);
+            throw new InvalidOperationException("The update source is not a GitHub repository.");
         }
 
-        return new SimpleWebSource(url);
-    }
-
-    public static UpdateManager CreateManager(AppSettings settings)
-    {
-        var track = settings.UpdateChannel == "prerelease" ? "prerelease" : "stable";
-        var token = ResolveToken(settings.UpdateToken);
-        return new UpdateManager(CreateSource(settings.UpdateSource, token, track == "prerelease"), new UpdateOptions
+        if (!ReleaseVersion.TryParse(currentVersion, out var current))
         {
-            ExplicitChannel = ChannelName(track),
-            AllowVersionDowngrade = true
-        });
+            throw new InvalidOperationException("The running version could not be read.");
+        }
+
+        var (owner, name) = RepositoryParts(url);
+        using var client = new GitHubReleaseClient(owner, name, ResolveToken(settings.UpdateToken));
+        var prerelease = settings.UpdateChannel == "prerelease";
+        var release = prerelease
+            ? UpdateSelector.Newest(await client.RecentAsync(cancellationToken).ConfigureAwait(false), includePrerelease: true)
+            : await client.LatestStableAsync(cancellationToken).ConfigureAwait(false);
+        var selection = UpdateSelector.Select(release, current, InstallerAssetName(release?.Version.ToString() ?? current.ToString()));
+        if (selection.Kind == UpdateSelectionKind.UpToDate)
+        {
+            return PreparedUpdate.Current();
+        }
+
+        if (selection.Offer is null)
+        {
+            throw new InvalidOperationException("This release has no installer for this system, or SHA256SUMS.txt is missing.");
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(), "EliteLevelSoftware", "updates");
+        Directory.CreateDirectory(directory);
+        var sumsPath = Path.Combine(directory, UpdateSelector.ChecksumAssetName);
+        var installerPath = Path.Combine(directory, selection.Offer.Installer.Name);
+        await client.DownloadAsync(selection.Offer.Checksums.DownloadUrl, sumsPath, null, cancellationToken).ConfigureAwait(false);
+        var sums = await File.ReadAllTextAsync(sumsPath, cancellationToken).ConfigureAwait(false);
+        if (!ChecksumFile.TryGetHash(sums, selection.Offer.Installer.Name, out var expected))
+        {
+            throw new InvalidOperationException("SHA256SUMS.txt does not list the installer.");
+        }
+
+        await client.DownloadAsync(selection.Offer.Installer.DownloadUrl, installerPath, progress, cancellationToken).ConfigureAwait(false);
+        if (!ChecksumFile.Matches(installerPath, expected))
+        {
+            throw new InvalidOperationException("The installer does not match SHA256SUMS.txt.");
+        }
+
+        return PreparedUpdate.Ready(selection.Offer.Version.ToString(), installerPath);
     }
 
     public static string PublicError(Exception exception, string? token)
@@ -132,4 +181,14 @@ public static class UpdateFeed
 
         return message.Length > 180 ? message[..180] : message;
     }
+
+    private static bool HasUpdater(string directory)
+        => File.Exists(Path.Combine(directory, "Update.exe")) || File.Exists(Path.Combine(directory, "UpdateNix"));
+}
+
+public sealed record PreparedUpdate(bool UpToDate, string Version, string InstallerPath)
+{
+    public static PreparedUpdate Current() => new(true, "", "");
+
+    public static PreparedUpdate Ready(string version, string installerPath) => new(false, version, installerPath);
 }
