@@ -35,7 +35,7 @@ You can also build from source.
 
 ## Browse
 
-Open an ISO 9660 or Joliet image, an Xbox or Xbox 360 XDVDFS image (plain, XGD1, XGD2, XGD3, or a Redump layout with a video partition in front), a Nintendo Switch NSP or XCI, or a folder dump. Detection uses the contents of the file, not the extension.
+Open an ISO 9660 or Joliet image, an Xbox or Xbox 360 XDVDFS image (plain, XGD1, XGD2, XGD3, or a Redump layout with a video partition in front; that ISO 9660 video partition appears as a `$VideoPartition` folder with `--show-system` or Show system content), a Nintendo Switch NSP or XCI, or a folder dump. Detection uses the contents of the file, not the extension.
 
 An NSP is a PFS0 container. Discfolio lists the NCAs, tickets, certificates, and `cnmt.xml` when that file is present, and can copy those entries out unchanged. An XCI is a game card: the header is read, then the HFS0 partitions (`update`, `normal`, `secure`, `logo`, and any others present). An NSZ is a PFS0 of NCZ files, and an XCZ is an XCI of NCZ files. Each NCZ is shown as the decompressed NCA. The body is a zstd stream, or independent zstd blocks. AES-CTR sections are restored with the key stored in the NCZ record, so the bytes match the original NCA. An AES-XTS section is restored the same way when your keys can read the NCA key area.
 

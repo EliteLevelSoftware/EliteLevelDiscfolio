@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using DiscUtils.Iso9660;
 using EliteLevel.Disc.Core.IO;
+using EliteLevel.Disc.Core.Safety;
 
 namespace EliteLevel.Disc.Core.Formats.Xdvdfs;
 
@@ -209,6 +211,10 @@ internal sealed class XdvdfsVolume : IDiscImage
         var seenDirectories = new HashSet<long>();
         var root = DiscNode.Directory(string.Empty, "/", showSystem);
         var children = ReadDirectory(source, gate, location.PartitionBase, rootSector, rootSize, "/", showSystem, seenDirectories);
+        if (location.VideoPartition && ReadVideoPartition(source, gate, location.PartitionBase, showSystem) is { } video)
+        {
+            children.Add(video);
+        }
         root.SetChildren(children);
         var stats = NodeWalk.Measure(root);
         var partitions = location.VideoPartition
@@ -241,6 +247,30 @@ internal sealed class XdvdfsVolume : IDiscImage
         _disposed = true;
         _source.Dispose();
         return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// The ISO 9660 video partition in front of a Redump XGD game partition, as a <c>$VideoPartition</c> folder
+    /// shown with system content. Null when it is not a readable ISO 9660 volume.
+    /// </summary>
+    private static DiscNode? ReadVideoPartition(Stream source, object gate, long partitionBase, bool showSystem)
+    {
+        try
+        {
+            var window = new WindowStream(source, gate, 0, partitionBase);
+            if (!CDReader.Detect(window))
+            {
+                return null;
+            }
+
+            var reader = new CDReader(window, joliet: true);
+            var path = "/" + SafetyPolicy.VideoPartitionName;
+            return Iso9660Format.ReadDirectory(reader, reader.Root, path, showSystem, gate, SafetyPolicy.VideoPartitionName);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private static List<DiscNode> ReadDirectory(

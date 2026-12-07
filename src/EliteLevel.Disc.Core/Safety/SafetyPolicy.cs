@@ -6,8 +6,14 @@ namespace EliteLevel.Disc.Core.Safety;
 /// </summary>
 public static class SafetyPolicy
 {
+    public const string VideoPartitionName = "$VideoPartition";
+
     public static bool IsSystemUpdateName(string name) =>
         name.Equals("$SystemUpdate", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Folders hidden unless system content is shown: the system update and an Xbox video partition.</summary>
+    public static bool IsSystemFolderName(string name) =>
+        IsSystemUpdateName(name) || name.Equals(VideoPartitionName, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsProtected(string fullPath)
     {

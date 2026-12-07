@@ -79,9 +79,9 @@ public sealed class Iso9660Format : IImageFormat
         return "ISO 9660";
     }
 
-    private static DiscNode ReadDirectory(CDReader reader, DiscDirectoryInfo directory, string path, bool showSystem, object gate)
+    internal static DiscNode ReadDirectory(CDReader reader, DiscDirectoryInfo directory, string path, bool showSystem, object gate, string? name = null)
     {
-        var node = DiscNode.Directory(directory.Name, path, showSystem);
+        var node = DiscNode.Directory(name ?? directory.Name, path, showSystem);
         var children = new List<DiscNode>();
         foreach (var sub in directory.GetDirectories())
         {

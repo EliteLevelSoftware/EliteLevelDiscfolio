@@ -92,7 +92,7 @@ internal sealed class DiscNode : IDiscNode
             return _all.ToArray();
         }
 
-        return _all.Where(child => !SafetyPolicy.IsSystemUpdateName(child.Name)).ToArray();
+        return _all.Where(child => !SafetyPolicy.IsSystemFolderName(child.Name)).ToArray();
     }
 }
 

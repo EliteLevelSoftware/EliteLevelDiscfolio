@@ -8,6 +8,7 @@
 - Updates download the installer for your system from the release, check it against `SHA256SUMS.txt`, and run it when you choose Restart to update. Releases now carry one installer per system and `SHA256SUMS.txt`.
 - An install made by 0.6.2 or earlier is moved into the Elite Level Software folder the first time 0.7.0 starts, with no prompt. Shortcuts and the Installed apps entry follow it. Settings, the library cache and logs are copied to `EliteLevelSoftware\Discfolio` folders, and the old settings copy is removed after three successful launches.
 - The window, cards and controls use the Elite Level Design System v3 surfaces and frames. The status bar and the About dialog show the version and "by Elite Level Software".
+- A Redump Xbox or Xbox 360 image shows its video partition (ISO 9660, for example VIDEO_TS) as a `$VideoPartition` folder next to `$SystemUpdate`, with the same show-system switch. Extract copies it like any other folder, so every file on the disc can be listed and copied.
 
 ## 0.6.2
 
