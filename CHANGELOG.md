@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.7.1
+
+- This is the first complete 0.7 release. 0.7.0 was published without its macOS installer, so use 0.7.1 on every system. Everything listed under 0.7.0 below is in this release.
+- The macOS package is built again. The step that adds the Just me or All users choice to the `.pkg` stopped with "File exists" because it created the folder that `pkgutil --expand` has to create itself.
+
 ## 0.7.0
 
 - Elite Level Installer. Windows has a new installer window that asks Just me (the default, no administrator, `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio`) or All users (`%ProgramFiles%\EliteLevelSoftware\Discfolio`). macOS offers the same two choices. Linux is still one AppImage.
