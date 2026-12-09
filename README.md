@@ -23,13 +23,13 @@ A read-only explorer for console disc images and folder dumps.
 
 ## Download
 
-Download the installer for your system from the [latest release](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/latest). Version 0.7.1:
+Download the installer for your system from the [latest release](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/latest). Version 0.7.2:
 
 | System | Download | SHA-256 |
 |---|---|---|
-| Windows | [Discfolio-0.7.1-Windows-Setup.exe](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.1/Discfolio-0.7.1-Windows-Setup.exe) | `8625e056420c4d27ad031a20e2e8bd80e737378dedd7c85ab573dd230df5037b` |
-| macOS (Apple silicon) | [Discfolio-0.7.1-macOS-AppleSilicon.pkg](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.1/Discfolio-0.7.1-macOS-AppleSilicon.pkg) | `8ce4962dcbb821ef44611eb32b37de3895ede39cc4956e4cb7564039f8add28b` |
-| Linux (x64) | [Discfolio-0.7.1-Linux-x64.AppImage](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.1/Discfolio-0.7.1-Linux-x64.AppImage) | `a8b61dcdefcdf90cd32e3b385c821e497782c25b1fb858a10a7fa443fd3a788a` |
+| Windows | [Discfolio-0.7.2-Windows-Setup.exe](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.2/Discfolio-0.7.2-Windows-Setup.exe) | `5628f5f4f62149ab6b0897544f90c061a0393c146431ed2f9de20ed3528ae657` |
+| macOS (Apple silicon) | [Discfolio-0.7.2-macOS-AppleSilicon.pkg](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.2/Discfolio-0.7.2-macOS-AppleSilicon.pkg) | `d8f2ba9687e84381b7523b7baae54f5cb0dbb74eb09db79461763dbe3a1227b7` |
+| Linux (x64) | [Discfolio-0.7.2-Linux-x64.AppImage](https://github.com/EliteLevelSoftware/EliteLevelDiscfolio/releases/download/v0.7.2/Discfolio-0.7.2-Linux-x64.AppImage) | `1ad5356fc4397696a3155d8ff5ea5c81c1f16c6d44c822e3c50077d11f764d05` |
 
 `Discfolio-<version>-Windows-Setup.exe` is Elite Level Installer. It asks Just me or All users. Just me is the default, needs no administrator, and installs to `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio`. All users installs to `%ProgramFiles%\EliteLevelSoftware\Discfolio` and asks for an administrator. Change location installs to a folder or drive you pick, as `<folder>\EliteLevelSoftware\Discfolio`, and updates stay there. Both add a Start Menu folder named Elite Level Software and a Desktop shortcut, and register in Installed apps. Uninstall from Installed apps.
 
