@@ -30,6 +30,10 @@ public sealed class InstallerProfile
 
     public string InstallDirectory() => InstallDirectory(InstallAudience.CurrentUser);
 
+    /// <summary>The folder chosen with Change location, or the default for the audience.</summary>
+    public string InstallDirectory(InstallAudience audience, string? customDirectory)
+        => string.IsNullOrWhiteSpace(customDirectory) ? InstallDirectory(audience) : customDirectory;
+
     public string InstallDirectory(InstallAudience audience)
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -47,23 +51,95 @@ public static class SetupRunner
     public static int Run(InstallerProfile profile, bool relaunch, int? waitForProcessId, IProgress<SetupProgress>? progress)
         => Run(profile, InstallAudience.CurrentUser, relaunch, waitForProcessId, progress);
 
+    /// <summary>The reason the last <see cref="Run(InstallerProfile, InstallAudience, string?, bool, int?, IProgress{SetupProgress}?)"/> failed.</summary>
+    public static string? LastFailure { get; private set; }
+
     public static int Run(InstallerProfile profile, InstallAudience audience, bool relaunch, int? waitForProcessId, IProgress<SetupProgress>? progress)
+        => Run(profile, audience, null, relaunch, waitForProcessId, progress);
+
+    /// <summary>Free space check for the chosen drive. Returns null when the install fits.</summary>
+    public static string? CheckSpace(string installDirectory)
     {
+        var size = SetupSize();
+        if (size <= 0)
+        {
+            return null;
+        }
+
+        var check = InstallLocation.CheckSpace(installDirectory, InstallLocation.EstimateInstalledBytes(size));
+        return check.Enough ? null : check.Message;
+    }
+
+    public static int Run(InstallerProfile profile, InstallAudience audience, string? customDirectory, bool relaunch, int? waitForProcessId, IProgress<SetupProgress>? progress)
+    {
+        LastFailure = null;
         if (audience == InstallAudience.AllUsers && OperatingSystem.IsWindows() && !IsAdministrator())
         {
-            Elevate(relaunch, waitForProcessId);
+            Elevate(relaunch, waitForProcessId, customDirectory);
             return 0;
         }
 
-        var setup = ExtractSetup();
-        if (setup is null)
+        var directory = profile.InstallDirectory(audience, customDirectory);
+        var space = CheckSpace(directory);
+        if (space is not null)
         {
-            progress?.Report(new SetupProgress("This installer does not contain Velopack Setup.", 0, true, true));
-            return 1;
+            return Fail(progress, space, 3);
         }
 
         Wait(waitForProcessId);
-        var directory = profile.InstallDirectory(audience);
+        var custom = !string.IsNullOrWhiteSpace(customDirectory);
+        var tempRoot = custom ? Path.Combine(Path.GetDirectoryName(directory) ?? directory, ".setup-temp-" + profile.PackId) : null;
+        try
+        {
+            if (tempRoot is not null)
+            {
+                Directory.CreateDirectory(tempRoot);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail(progress, "Setup cannot write to " + directory + ". Choose Change location and pick a folder you can write to.", 4);
+        }
+
+        try
+        {
+            return RunSetup(profile, directory, tempRoot, relaunch, progress);
+        }
+        finally
+        {
+            DeleteTemp(tempRoot);
+        }
+    }
+
+    private static int Fail(IProgress<SetupProgress>? progress, string message, int code)
+    {
+        LastFailure = message;
+        progress?.Report(new SetupProgress(message, 0, true, true));
+        return code;
+    }
+
+    private static void DeleteTemp(string? tempRoot)
+    {
+        try
+        {
+            if (tempRoot is not null && Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static int RunSetup(InstallerProfile profile, string directory, string? tempRoot, bool relaunch, IProgress<SetupProgress>? progress)
+    {
+        var setup = ExtractSetup(tempRoot);
+        if (setup is null)
+        {
+            return Fail(progress, "This installer does not contain Velopack Setup.", 1);
+        }
+
         Directory.CreateDirectory(directory);
         var log = Path.Combine(Path.GetTempPath(), "EliteLevelSoftware", profile.PackId + "-setup.log");
         Directory.CreateDirectory(Path.GetDirectoryName(log)!);
@@ -75,6 +151,13 @@ public static class SetupRunner
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        if (tempRoot is not null)
+        {
+            // Keep Setup's own scratch files on the chosen drive, so a full C: does not stop an install to another drive.
+            start.Environment["TEMP"] = tempRoot;
+            start.Environment["TMP"] = tempRoot;
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Velopack Setup did not start.");
         var timer = new System.Timers.Timer(400);
         timer.Elapsed += (_, _) => progress?.Report(new SetupProgress(LastLogLine(log) ?? "Installing " + profile.AppName + ".", 60, false, false));
@@ -83,7 +166,14 @@ public static class SetupRunner
         timer.Stop();
         if (process.ExitCode != 0)
         {
-            progress?.Report(new SetupProgress(LastLogLine(log) ?? "Setup stopped.", 100, true, true));
+            var reason = LastLogLine(log) ?? "Setup stopped.";
+            if (InstallLocation.IsDiskSpaceFailure(reason))
+            {
+                reason += " Choose Change location to install on another drive.";
+            }
+
+            LastFailure = reason;
+            progress?.Report(new SetupProgress(reason, 100, true, true));
             return process.ExitCode;
         }
 
@@ -100,7 +190,14 @@ public static class SetupRunner
         return 0;
     }
 
-    public static string? ExtractSetup()
+    /// <summary>Size of the embedded Velopack Setup in bytes, or 0 when this build has none.</summary>
+    public static long SetupSize()
+    {
+        using var stream = typeof(SetupRunner).Assembly.GetManifestResourceStream(SetupResourceName);
+        return stream?.Length ?? 0;
+    }
+
+    public static string? ExtractSetup(string? tempRoot = null)
     {
         using var stream = typeof(SetupRunner).Assembly.GetManifestResourceStream(SetupResourceName);
         if (stream is null)
@@ -108,7 +205,7 @@ public static class SetupRunner
             return null;
         }
 
-        var directory = Path.Combine(Path.GetTempPath(), "EliteLevelSoftware", "installer");
+        var directory = Path.Combine(tempRoot ?? Path.GetTempPath(), "EliteLevelSoftware", "installer");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "Setup.exe");
         using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
@@ -116,9 +213,14 @@ public static class SetupRunner
         return path;
     }
 
-    private static void Elevate(bool relaunch, int? waitForProcessId)
+    private static void Elevate(bool relaunch, int? waitForProcessId, string? customDirectory)
     {
         var arguments = "--silent --all-users";
+        if (!string.IsNullOrWhiteSpace(customDirectory))
+        {
+            arguments += " --install-dir " + InstallLayout.Quote(customDirectory);
+        }
+
         if (relaunch)
         {
             arguments += " --relaunch";

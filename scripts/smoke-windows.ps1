@@ -20,6 +20,7 @@ $menuFolder = Join-Path $programs "Elite Level Software"
 $rootLink = Join-Path $programs "EliteLevel Discfolio.lnk"
 $folderLink = Join-Path $menuFolder "EliteLevel Discfolio.lnk"
 $desktopLink = Join-Path $desktop "EliteLevel Discfolio.lnk"
+$custom = Join-Path ([IO.Path]::GetTempPath()) "elitelevel-smoke\EliteLevelSoftware\Discfolio"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Discfolio"
 
 function Remove-Tree([string]$path) {
@@ -131,8 +132,32 @@ try {
   Assert-Gone $uninstallKey
   Assert-Gone $folderLink
   Assert-Gone $desktopLink
+
+  # A custom location: Setup, the shortcut and the Installed apps entry all follow the chosen folder.
+  Invoke-Native $installer @("--silent", "--install-dir", $custom)
+  Assert-Path (Join-Path $custom "Update.exe")
+  Assert-Path (Join-Path $custom "current\Discfolio.exe")
+  Assert-Path $folderLink
+  Assert-Gone $destination
+  $reg = Get-ItemProperty $uninstallKey
+  if ($reg.InstallLocation.TrimEnd('\') -ne $custom.TrimEnd('\')) { throw "custom registry is $($reg.InstallLocation)" }
+  if ($shell.CreateShortcut($folderLink).TargetPath -ne (Join-Path $custom "current\Discfolio.exe")) { throw "the Start Menu shortcut does not point at the custom folder" }
+  Assert-Gone (Join-Path (Split-Path $custom -Parent) ".setup-temp-Discfolio")
+
+  Invoke-Native $installer @("--silent", "--install-dir", $custom)
+  Assert-Path (Join-Path $custom "current\Discfolio.exe")
+
+  Invoke-Native (Join-Path $custom "Update.exe") @("--uninstall", "--silent")
+  Assert-Gone (Join-Path $custom "current")
+  Assert-Gone $uninstallKey
+  Assert-Gone $folderLink
 }
 finally {
+  $customUpdate = Join-Path $custom "Update.exe"
+  if (Test-Path $customUpdate) {
+    try { Invoke-Native $customUpdate @("--uninstall", "--silent") } catch { }
+  }
+  Remove-Tree (Split-Path $custom -Parent)
   $update = Join-Path $destination "Update.exe"
   if (Test-Path $update) {
     try { Invoke-Native $update @("--uninstall", "--silent") } catch { }

@@ -19,6 +19,15 @@ public static class UpdateApply
                 arguments += " --all-users";
             }
 
+            var custom = InstallLocation.CustomDirectoryFromBase(
+                AppContext.BaseDirectory,
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+            if (custom is not null)
+            {
+                arguments += " --install-dir " + InstallLayout.Quote(custom);
+            }
+
             Process.Start(new ProcessStartInfo
             {
                 FileName = installerPath,
