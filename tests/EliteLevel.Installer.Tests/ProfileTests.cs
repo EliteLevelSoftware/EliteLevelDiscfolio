@@ -21,6 +21,6 @@ public class ProfileTests
         var chosen = Path.Combine(Path.GetTempPath(), "EliteLevelSoftware", profile.PackId);
         Assert.Equal(chosen, profile.InstallDirectory(InstallAudience.CurrentUser, chosen));
         Assert.Equal(chosen, profile.InstallDirectory(InstallAudience.AllUsers, chosen));
-        Assert.Equal(profile.InstallDirectory(InstallAudience.AllUsers), profile.InstallDirectory(InstallAudience.AllUsers, null));
+        Assert.Equal(profile.InstallDirectory(InstallAudience.CurrentUser), profile.InstallDirectory(InstallAudience.CurrentUser, null));
     }
 }
