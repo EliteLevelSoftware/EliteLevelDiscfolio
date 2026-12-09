@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.7.2
+
+- The Windows installer can install to another folder or drive. Choose Change location, pick a folder, and Discfolio is installed in `<folder>\EliteLevelSoftware\Discfolio`. The window shows the full path, and Use default goes back to `%LocalAppData%\Programs\EliteLevelSoftware\Discfolio` (Just me) or `%ProgramFiles%\EliteLevelSoftware\Discfolio` (All users).
+- The installer checks the free space on the drive you chose before it starts. When the drive is too small, the message names the drive, says how much is needed and free, and points to Change location. The window stays open with Try again, so a full C: is no longer a dead end. While installing to another drive, Setup keeps its scratch files on that drive too.
+- Updates stay where Discfolio is installed. An install in a custom folder is updated in that folder. The Start Menu shortcut, the Desktop shortcut and the Installed apps entry follow it. Settings, cache and logs stay in `%AppData%\EliteLevelSoftware\Discfolio` and `%LocalAppData%\EliteLevelSoftware\Discfolio`.
+- For scripts, `--install-dir "<folder>"` installs silently into that exact folder.
+
 ## 0.7.1
 
 - This is the first complete 0.7 release. 0.7.0 was published without its macOS installer, so use 0.7.1 on every system. Everything listed under 0.7.0 below is in this release.

@@ -26,7 +26,17 @@ The window uses Design System v3. `Themes/EliteLevel.Theme.axaml` is that theme,
 
 `Discfolio v<version> · by Elite Level Software`
 
-`--silent` installs without the window, for the current user. `--all-users` selects All users. `--relaunch` starts the app. `--wait-pid <id>` waits for that process to leave before Setup replaces its files.
+`--silent` installs without the window, for the current user. `--all-users` selects All users. `--install-dir "<folder>"` installs into that exact folder instead of the default. `--relaunch` starts the app. `--wait-pid <id>` waits for that process to leave before Setup replaces its files.
+
+## Choosing where to install
+
+The window shows the install location under Just me and All users. Change location opens a folder picker. The chosen folder is a root: the app goes in `<chosen>\EliteLevelSoftware\<App>`, for example `D:\Apps\EliteLevelSoftware\Discfolio`. If the chosen folder is already named `EliteLevelSoftware`, the app goes directly inside it. Putting the app in its own subfolder means the chosen folder never mixes with other files, and uninstalling only ever removes that subfolder. Use default restores the standard location.
+
+Before Setup starts, the installer compares the free space on the chosen drive with about 1.4 times the size of the installer, and stops with a message that names the drive and points to Change location. If Velopack Setup itself reports a full drive, the same pointer is added and the window offers Try again. A custom location also keeps Setup's scratch files in `<chosen>\EliteLevelSoftware\.setup-temp-<App>` until the install ends, so a full system drive does not stop an install to another drive. The installer program itself still unpacks a small runtime to `%TEMP%` first.
+
+Velopack does the rest from the chosen folder. `Update.exe` and `current` sit there, the Start Menu folder Elite Level Software and the Desktop shortcut point at it, and the Installed apps entry records it as `InstallLocation`, so Uninstall works from Installed apps. Settings, cache and logs do not move. They stay in the Folders below.
+
+An update runs the installer for the release with `--silent --relaunch`. When the running app is outside the default folders, the update adds `--install-dir` with that folder, so it is replaced in place and stays on its drive. The check at the top of this section runs again for the update.
 
 ## Folders
 

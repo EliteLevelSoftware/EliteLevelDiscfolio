@@ -12,7 +12,7 @@ internal static class Program
         if (Has(args, "--silent"))
         {
             var audience = Has(args, "--all-users") ? InstallAudience.AllUsers : InstallAudience.CurrentUser;
-            var code = SetupRunner.Run(InstallerProfile.Load(), audience, Has(args, "--relaunch"), ReadPid(args), null);
+            var code = SetupRunner.Run(InstallerProfile.Load(), audience, ReadValue(args, "--install-dir"), Has(args, "--relaunch"), ReadPid(args), null);
             Environment.Exit(code);
         }
 
@@ -27,6 +27,19 @@ internal static class Program
 
     private static bool Has(string[] args, string name)
         => args.Any(arg => arg.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static string? ReadValue(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(args[i + 1]))
+            {
+                return args[i + 1];
+            }
+        }
+
+        return null;
+    }
 
     private static int? ReadPid(string[] args)
     {

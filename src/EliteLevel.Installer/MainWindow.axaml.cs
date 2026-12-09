@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using EliteLevel.Install;
 using EliteLevel.Updates;
 
@@ -18,7 +19,12 @@ public sealed class MainWindow : Window
     private readonly string _version;
     private readonly Border _justMe;
     private readonly Border _everyone;
+    private readonly TextBlock _path;
+    private readonly Button _change;
+    private readonly Button _useDefault;
     private InstallAudience _audience = InstallAudience.CurrentUser;
+    private string? _customDirectory;
+    private string? _installedDirectory;
     private bool _working;
     private bool _finished;
 
@@ -27,9 +33,9 @@ public sealed class MainWindow : Window
         _version = ProductVersionText.Read(typeof(MainWindow).Assembly);
         Title = _profile.ProductName + " " + _version + " Setup";
         Width = 520;
-        Height = 520;
+        Height = 640;
         MinWidth = 420;
-        MinHeight = 480;
+        MinHeight = 600;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         SystemDecorations = SystemDecorations.None;
@@ -54,6 +60,22 @@ public sealed class MainWindow : Window
         _everyone = ChoiceCard(InstallAudienceChoice.Everyone, "Everyone on this computer. Administrator required.", false);
         _justMe.PointerPressed += (_, _) => Select(InstallAudience.CurrentUser);
         _everyone.PointerPressed += (_, _) => Select(InstallAudience.AllUsers);
+        _path = new TextBlock
+        {
+            FontSize = 12,
+            FontFamily = Font("ElFontMono"),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Brush("ElText2Brush")
+        };
+        _change = new Button { Content = "Change location…", Classes = { "el-secondary" } };
+        _change.Click += async (_, _) => await ChooseLocationAsync();
+        _useDefault = new Button { Content = "Use default", Classes = { "el-secondary" }, IsVisible = false };
+        _useDefault.Click += (_, _) =>
+        {
+            _customDirectory = null;
+            ShowLocation();
+        };
+        ShowLocation();
         _fill = new Border
         {
             Width = 0,
@@ -138,6 +160,7 @@ public sealed class MainWindow : Window
                         _body,
                         _justMe,
                         _everyone,
+                        LocationCard(),
                         track,
                         actions
                     }
@@ -146,6 +169,78 @@ public sealed class MainWindow : Window
         };
         DockPanel.SetDock(card, Dock.Top);
         return new Border { Margin = new Thickness(28, 8, 28, 12), Child = card };
+    }
+
+    private Control LocationCard()
+    {
+        return new Border
+        {
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(14, 10),
+            Background = Brush("ElCharcoal800Brush"),
+            BorderBrush = Brush("ElBorderControlBrush"),
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new TextBlock { Text = "Install location", FontWeight = FontWeight.SemiBold },
+                    _path,
+                    new StackPanel
+                    {
+                        Orientation = global::Avalonia.Layout.Orientation.Horizontal,
+                        Spacing = 8,
+                        Children = { _change, _useDefault }
+                    }
+                }
+            }
+        };
+    }
+
+    private string CurrentDirectory() => _profile.InstallDirectory(_audience, _customDirectory);
+
+    private void ShowLocation()
+    {
+        _path.Text = CurrentDirectory();
+        _useDefault.IsVisible = _customDirectory is not null;
+        var space = SetupRunner.CheckSpace(CurrentDirectory());
+        _body.Text = space ?? "Choose who this copy is for, then install.";
+    }
+
+    private async Task ChooseLocationAsync()
+    {
+        if (_working || _finished)
+        {
+            return;
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose where to install " + _profile.ProductName,
+            AllowMultiple = false
+        });
+        var picked = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        if (picked is null)
+        {
+            return;
+        }
+
+        var problem = InstallLocation.Validate(picked);
+        if (problem is not null)
+        {
+            _body.Text = problem;
+            return;
+        }
+
+        _customDirectory = InstallLocation.ForRoot(picked, _profile.PackId);
+        ShowLocation();
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _change.IsEnabled = !busy;
+        _useDefault.IsEnabled = !busy;
     }
 
     private Control Caption(Button close)
@@ -222,23 +317,41 @@ public sealed class MainWindow : Window
             return;
         }
 
+        var directory = CurrentDirectory();
+        var space = SetupRunner.CheckSpace(directory);
+        if (space is not null)
+        {
+            _body.Text = space;
+            return;
+        }
+
         _working = true;
+        SetBusy(true);
         _primary.IsVisible = false;
         _secondary.IsVisible = false;
         var progress = new Progress<SetupProgress>(Update);
-        var code = await Task.Run(() => SetupRunner.Run(_profile, _audience, relaunch: false, waitForProcessId: null, progress));
+        var custom = _customDirectory;
+        var audience = _audience;
+        var code = await Task.Run(() => SetupRunner.Run(_profile, audience, custom, relaunch: false, waitForProcessId: null, progress));
         _working = false;
         if (code == 0)
         {
             _finished = true;
+            _installedDirectory = directory;
             _heading.Text = _profile.ProductName + " " + _version + " by " + _profile.Publisher;
-            _body.Text = "Installed for this account.";
+            _body.Text = audience == InstallAudience.AllUsers ? "Installed for all users." : "Installed for this account.";
             _fill.Width = 400;
             _primary.Content = "Launch";
             _primary.IsVisible = true;
         }
         else
         {
+            // Not a dead end: the choices stay open so the user can pick another drive and try again.
+            SetBusy(false);
+            _body.Text = SetupRunner.LastFailure ?? "Setup stopped.";
+            _fill.Width = 0;
+            _primary.Content = "Try again";
+            _primary.IsVisible = true;
             _secondary.Content = "Close";
             _secondary.IsVisible = true;
         }
@@ -254,6 +367,7 @@ public sealed class MainWindow : Window
         _audience = audience;
         Paint(_justMe, audience == InstallAudience.CurrentUser);
         Paint(_everyone, audience == InstallAudience.AllUsers);
+        ShowLocation();
     }
 
     private Border ChoiceCard(string title, string detail, bool selected)
@@ -285,7 +399,7 @@ public sealed class MainWindow : Window
 
     private void Launch()
     {
-        var exe = Path.Combine(_profile.InstallDirectory(_audience), "current", _profile.MainExe);
+        var exe = Path.Combine(_installedDirectory ?? CurrentDirectory(), "current", _profile.MainExe);
         if (File.Exists(exe))
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = exe, UseShellExecute = true });

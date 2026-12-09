@@ -1,3 +1,5 @@
+using EliteLevel.Install;
+
 namespace EliteLevel.Installer.Tests;
 
 public class ProfileTests
@@ -10,5 +12,15 @@ public class ProfileTests
         Assert.Equal("Elite Level Software", profile.Publisher);
         Assert.Equal("EliteLevelSoftware", profile.CompanyFolder);
         Assert.EndsWith(Path.Combine("Programs", "EliteLevelSoftware", "Discfolio"), profile.InstallDirectory());
+    }
+
+    [Fact]
+    public void A_chosen_location_replaces_the_default_for_either_audience()
+    {
+        var profile = InstallerProfile.Load();
+        var chosen = Path.Combine(Path.GetTempPath(), "EliteLevelSoftware", profile.PackId);
+        Assert.Equal(chosen, profile.InstallDirectory(InstallAudience.CurrentUser, chosen));
+        Assert.Equal(chosen, profile.InstallDirectory(InstallAudience.AllUsers, chosen));
+        Assert.Equal(profile.InstallDirectory(InstallAudience.AllUsers), profile.InstallDirectory(InstallAudience.AllUsers, null));
     }
 }
